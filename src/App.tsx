@@ -506,8 +506,13 @@ export function App() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 bg-white py-3 text-center text-xs text-slate-400">
-        PromoPay — Gestão & Pagamento de Promotores (Bicos) · Persistência automática local via navegador
+      <footer className="border-t border-slate-200 bg-white py-3.5 text-center text-xs text-slate-500 space-y-1">
+        <p>
+          PromoPay — Gestão & Pagamento de Promotores (Bicos) · Persistência automática local via navegador
+        </p>
+        <p className="font-medium text-slate-600">
+          Feito com <span className="text-rose-500">❤</span> para Angela
+        </p>
       </footer>
 
       {/* Modals */}
