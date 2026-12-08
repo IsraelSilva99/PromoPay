@@ -26,22 +26,26 @@ import { formatBRL, formatPercent, normalizeText, sumMoney } from '../utils/form
 
 interface DashboardTabProps {
   promotores: Promotor[];
+  isDark: boolean;
 }
 
 const BAR_COLORS = [
-  '#2563eb',
   '#3b82f6',
-  '#4f46e5',
+  '#2563eb',
   '#6366f1',
+  '#4f46e5',
   '#0ea5e9',
   '#0284c7',
-  '#0d9488',
   '#14b8a6',
+  '#0d9488',
   '#64748b',
   '#94a3b8',
 ];
 
-export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
+export const DashboardTab: React.FC<DashboardTabProps> = ({
+  promotores,
+  isDark,
+}) => {
   const [selectedRede, setSelectedRede] = useState<string>('TODAS');
   const [selectedEmpresa, setSelectedEmpresa] = useState<string>('TODAS');
   const [tableSearch, setTableSearch] = useState('');
@@ -53,7 +57,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
     [promotores]
   );
 
-  // Dynamic filter options
   const redesList = useMemo(() => {
     const set = new Set<string>();
     ativosAll.forEach((p) => {
@@ -70,7 +73,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [ativosAll]);
 
-  // Filtered active promoters
   const filteredAtivos = useMemo(() => {
     return ativosAll.filter((p) => {
       if (selectedRede !== 'TODAS' && p.rede !== selectedRede) return false;
@@ -79,7 +81,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
     });
   }, [ativosAll, selectedRede, selectedEmpresa]);
 
-  // KPIs
   const kpis = useMemo(() => {
     const totalGasto = sumMoney(filteredAtivos.map((p) => p.pagamento));
     const qtdBicos = filteredAtivos.length;
@@ -106,7 +107,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
     };
   }, [filteredAtivos]);
 
-  // Rede breakdown for charts and analytical table
   const redeAnalytics = useMemo(() => {
     const map = new Map<
       string,
@@ -169,7 +169,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
     [redeAnalytics]
   );
 
-  // Filtered analytical table rows
   const filteredRedeTable = useMemo(() => {
     const q = normalizeText(tableSearch);
     if (!q) return redeAnalytics;
@@ -216,13 +215,24 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
     setExpandedRedes((prev) => ({ ...prev, [rede]: !prev[rede] }));
   };
 
+  const chartGridColor = isDark ? '#1e293b' : '#f1f5f9';
+  const chartTickColor = isDark ? '#94a3b8' : '#64748b';
+  const chartLabelColor = isDark ? '#e2e8f0' : '#334155';
+  const tooltipStyle = {
+    borderRadius: '0.75rem',
+    borderColor: isDark ? '#334155' : '#e2e8f0',
+    backgroundColor: isDark ? '#0f172a' : '#ffffff',
+    color: isDark ? '#f1f5f9' : '#0f172a',
+    fontSize: '12px',
+  };
+
   return (
     <div className="space-y-6">
       {/* Global Filters */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-            <Filter className="h-4 w-4 text-blue-600" />
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
+            <Filter className="h-4 w-4 text-blue-600 dark:text-blue-400" />
             <span>Filtros Globais do Painel</span>
           </div>
 
@@ -230,7 +240,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
             <div className="flex items-center gap-2">
               <label
                 htmlFor="filter-rede"
-                className="text-xs font-medium text-slate-500"
+                className="text-xs font-medium text-slate-500 dark:text-slate-400"
               >
                 Rede:
               </label>
@@ -238,7 +248,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
                 id="filter-rede"
                 value={selectedRede}
                 onChange={(e) => setSelectedRede(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-800 dark:text-slate-100 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               >
                 <option value="TODAS">Todas as Redes ({redesList.length})</option>
                 {redesList.map((r) => (
@@ -252,7 +262,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
             <div className="flex items-center gap-2">
               <label
                 htmlFor="filter-empresa"
-                className="text-xs font-medium text-slate-500"
+                className="text-xs font-medium text-slate-500 dark:text-slate-400"
               >
                 Empresa Pagadora:
               </label>
@@ -260,7 +270,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
                 id="filter-empresa"
                 value={selectedEmpresa}
                 onChange={(e) => setSelectedEmpresa(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-800 dark:text-slate-100 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               >
                 <option value="TODAS">Todas as Empresas</option>
                 {empresasList.map((e) => (
@@ -278,7 +288,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
                   setSelectedRede('TODAS');
                   setSelectedEmpresa('TODAS');
                 }}
-                className="text-xs font-medium text-blue-600 hover:text-blue-800 underline cursor-pointer"
+                className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline cursor-pointer"
               >
                 Limpar filtros
               </button>
@@ -289,99 +299,94 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* Gasto Total Mensal */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Gasto Total Mensal
             </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
               <DollarSign className="h-5 w-5" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold text-slate-900 tabular-nums">
+          <p className="mt-3 text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
             {formatBRL(kpis.totalGasto)}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Programação ativa filtrada
           </p>
         </div>
 
-        {/* Quantidade de Bicos Ativos */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Bicos Ativos
             </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
               <Users className="h-5 w-5" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold text-slate-900 tabular-nums">
+          <p className="mt-3 text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
             {kpis.qtdBicos}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Em {redeAnalytics.length} rede(s) ativa(s)
           </p>
         </div>
 
-        {/* Ticket Médio Geral */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Ticket Médio por Bico
             </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
               <TrendingUp className="h-5 w-5" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold text-slate-900 tabular-nums">
+          <p className="mt-3 text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
             {formatBRL(kpis.ticketMedio)}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Média mensal por promotor
           </p>
         </div>
 
-        {/* Divisão Empresa vs Representante */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Empresa vs. Representante
             </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
               <PieChart className="h-5 w-5" />
             </div>
           </div>
 
           <div className="mt-3 space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+              <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
                 <span className="h-2 w-2 rounded-full bg-blue-600" />
                 Empresa ({kpis.empresaCount})
               </span>
-              <span className="font-semibold text-slate-900 tabular-nums">
+              <span className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
                 {formatBRL(kpis.totalEmpresa)}{' '}
-                <span className="text-slate-500 font-normal">
+                <span className="text-slate-500 dark:text-slate-400 font-normal">
                   ({formatPercent(kpis.pctEmpresa)})
                 </span>
               </span>
             </div>
             <div className="flex items-center justify-between text-xs">
-              <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+              <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
                 <span className="h-2 w-2 rounded-full bg-indigo-500" />
                 Repasse ({kpis.repCount})
               </span>
-              <span className="font-semibold text-slate-900 tabular-nums">
+              <span className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
                 {formatBRL(kpis.totalRep)}{' '}
-                <span className="text-slate-500 font-normal">
+                <span className="text-slate-500 dark:text-slate-400 font-normal">
                   ({formatPercent(kpis.pctRep)})
                 </span>
               </span>
             </div>
 
-            {/* Progress bar */}
-            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 flex">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800 flex">
               <div
                 className="bg-blue-600 transition-all duration-300"
                 style={{ width: `${kpis.pctEmpresa}%` }}
@@ -397,14 +402,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
 
       {/* Horizontal Bar Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Top Redes por Custo Total (R$) */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 Top Redes por Custo Total (R$)
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Distribuição mensal do orçamento por bandeira/rede
               </p>
             </div>
@@ -423,11 +427,15 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
                   layout="vertical"
                   margin={{ top: 4, right: 24, left: 10, bottom: 4 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke={chartGridColor}
+                    horizontal={false}
+                  />
                   <XAxis
                     type="number"
                     tickFormatter={(v) => `R$ ${Number(v).toLocaleString('pt-BR')}`}
-                    tick={{ fontSize: 11, fill: '#64748b' }}
+                    tick={{ fontSize: 11, fill: chartTickColor }}
                     axisLine={false}
                     tickLine={false}
                   />
@@ -435,17 +443,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
                     type="category"
                     dataKey="rede"
                     width={105}
-                    tick={{ fontSize: 12, fill: '#334155', fontWeight: 500 }}
+                    tick={{ fontSize: 12, fill: chartLabelColor, fontWeight: 500 }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
                     formatter={(value: number) => [formatBRL(value), 'Custo Total']}
-                    contentStyle={{
-                      borderRadius: '0.5rem',
-                      borderColor: '#e2e8f0',
-                      fontSize: '12px',
-                    }}
+                    contentStyle={tooltipStyle}
+                    cursor={{ fill: isDark ? 'rgba(51,65,85,0.35)' : 'rgba(241,245,249,0.7)' }}
                   />
                   <Bar dataKey="total" radius={[0, 6, 6, 0]} barSize={20}>
                     {topRedesByCost.map((_, idx) => (
@@ -458,14 +463,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
           )}
         </div>
 
-        {/* Top Redes por Quantidade de Bicos */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 Top Redes por Quantidade de Bicos
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Volume de promotores ativos alocados por rede
               </p>
             </div>
@@ -484,11 +488,15 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
                   layout="vertical"
                   margin={{ top: 4, right: 24, left: 10, bottom: 4 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke={chartGridColor}
+                    horizontal={false}
+                  />
                   <XAxis
                     type="number"
                     allowDecimals={false}
-                    tick={{ fontSize: 11, fill: '#64748b' }}
+                    tick={{ fontSize: 11, fill: chartTickColor }}
                     axisLine={false}
                     tickLine={false}
                   />
@@ -496,17 +504,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
                     type="category"
                     dataKey="rede"
                     width={105}
-                    tick={{ fontSize: 12, fill: '#334155', fontWeight: 500 }}
+                    tick={{ fontSize: 12, fill: chartLabelColor, fontWeight: 500 }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
                     formatter={(value: number) => [`${value} bico(s)`, 'Quantidade']}
-                    contentStyle={{
-                      borderRadius: '0.5rem',
-                      borderColor: '#e2e8f0',
-                      fontSize: '12px',
-                    }}
+                    contentStyle={tooltipStyle}
+                    cursor={{ fill: isDark ? 'rgba(51,65,85,0.35)' : 'rgba(241,245,249,0.7)' }}
                   />
                   <Bar dataKey="qtd" radius={[0, 6, 6, 0]} barSize={20}>
                     {topRedesByQty.map((_, idx) => (
@@ -524,26 +529,26 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
       </div>
 
       {/* Analytical Table by Rede & Loja */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-5 py-4">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Tabela Analítica por Rede & Loja
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Clique em uma rede para expandir o detalhamento por loja ou alterne a visualização
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-medium">
+            <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 text-xs font-medium">
               <button
                 type="button"
                 onClick={() => setViewMode('rede')}
                 className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
                   viewMode === 'rede'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
                 Agrupado por Rede
@@ -553,8 +558,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
                 onClick={() => setViewMode('loja')}
                 className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
                   viewMode === 'loja'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
                 Lista por Loja
@@ -568,7 +573,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
                 value={tableSearch}
                 onChange={(e) => setTableSearch(e.target.value)}
                 placeholder="Buscar rede ou loja..."
-                className="w-48 rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
+                className="w-48 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-8 pr-3 py-1.5 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none"
               />
             </div>
           </div>
@@ -577,7 +582,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 <th className="px-5 py-3">
                   {viewMode === 'rede' ? 'Rede / Loja' : 'Rede'}
                 </th>
@@ -588,7 +593,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
                 <th className="px-5 py-3 text-right">% Orçamento</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
               {viewMode === 'rede' ? (
                 filteredRedeTable.length === 0 ? (
                   <tr>
@@ -606,9 +611,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
                       <React.Fragment key={row.rede}>
                         <tr
                           onClick={() => toggleRede(row.rede)}
-                          className="hover:bg-slate-50/80 transition-colors cursor-pointer"
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
                         >
-                          <td className="px-5 py-3 font-semibold text-slate-900">
+                          <td className="px-5 py-3 font-semibold text-slate-900 dark:text-slate-100">
                             <div className="flex items-center gap-2">
                               {isOpen ? (
                                 <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
@@ -616,29 +621,29 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
                                 <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
                               )}
                               <span>{row.rede}</span>
-                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                              <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                                 {row.lojas.length} loja(s)
                               </span>
                             </div>
                           </td>
-                          <td className="px-4 py-3 text-right font-medium text-slate-700 tabular-nums">
+                          <td className="px-4 py-3 text-right font-medium text-slate-700 dark:text-slate-300 tabular-nums">
                             {row.qtd}
                           </td>
-                          <td className="px-4 py-3 text-right font-semibold text-slate-900 tabular-nums">
+                          <td className="px-4 py-3 text-right font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
                             {formatBRL(row.total)}
                           </td>
-                          <td className="px-4 py-3 text-right text-slate-600 tabular-nums">
+                          <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-400 tabular-nums">
                             {formatBRL(row.ticketMedio)}
                           </td>
                           <td className="px-5 py-3 text-right">
                             <div className="inline-flex items-center gap-2 justify-end">
-                              <div className="hidden sm:block h-1.5 w-16 overflow-hidden rounded-full bg-slate-100">
+                              <div className="hidden sm:block h-1.5 w-16 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                                 <div
-                                  className="h-full rounded-full bg-blue-600"
+                                  className="h-full rounded-full bg-blue-600 dark:bg-blue-500"
                                   style={{ width: `${Math.min(row.participacao, 100)}%` }}
                                 />
                               </div>
-                              <span className="font-medium text-slate-700 tabular-nums w-12 text-right">
+                              <span className="font-medium text-slate-700 dark:text-slate-300 tabular-nums w-12 text-right">
                                 {formatPercent(row.participacao)}
                               </span>
                             </div>
@@ -648,24 +653,24 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
                           row.lojas.map((loja) => (
                             <tr
                               key={`${row.rede}_${loja.loja}`}
-                              className="bg-slate-50/50 text-xs"
+                              className="bg-slate-50/50 dark:bg-slate-950/40 text-xs"
                             >
-                              <td className="pl-12 pr-5 py-2 text-slate-600">
+                              <td className="pl-12 pr-5 py-2 text-slate-600 dark:text-slate-300">
                                 <span className="inline-flex items-center gap-1.5">
                                   <Store className="h-3.5 w-3.5 text-slate-400" />
                                   {loja.loja}
                                 </span>
                               </td>
-                              <td className="px-4 py-2 text-right text-slate-600 tabular-nums">
+                              <td className="px-4 py-2 text-right text-slate-600 dark:text-slate-400 tabular-nums">
                                 {loja.qtd}
                               </td>
-                              <td className="px-4 py-2 text-right font-medium text-slate-800 tabular-nums">
+                              <td className="px-4 py-2 text-right font-medium text-slate-800 dark:text-slate-200 tabular-nums">
                                 {formatBRL(loja.total)}
                               </td>
-                              <td className="px-4 py-2 text-right text-slate-500 tabular-nums">
+                              <td className="px-4 py-2 text-right text-slate-500 dark:text-slate-400 tabular-nums">
                                 {formatBRL(loja.ticketMedio)}
                               </td>
-                              <td className="px-5 py-2 text-right text-slate-500 tabular-nums">
+                              <td className="px-5 py-2 text-right text-slate-500 dark:text-slate-400 tabular-nums">
                                 {formatPercent(loja.participacao)}
                               </td>
                             </tr>
@@ -687,24 +692,24 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
                 flatLojaRows.map((row) => (
                   <tr
                     key={`${row.rede}_${row.loja}`}
-                    className="hover:bg-slate-50/80 transition-colors"
+                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
                   >
-                    <td className="px-5 py-3 font-medium text-slate-700">
+                    <td className="px-5 py-3 font-medium text-slate-700 dark:text-slate-300">
                       {row.rede}
                     </td>
-                    <td className="px-4 py-3 font-semibold text-slate-900">
+                    <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">
                       {row.loja}
                     </td>
-                    <td className="px-4 py-3 text-right text-slate-700 tabular-nums">
+                    <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300 tabular-nums">
                       {row.qtd}
                     </td>
-                    <td className="px-4 py-3 text-right font-semibold text-slate-900 tabular-nums">
+                    <td className="px-4 py-3 text-right font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
                       {formatBRL(row.total)}
                     </td>
-                    <td className="px-4 py-3 text-right text-slate-600 tabular-nums">
+                    <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-400 tabular-nums">
                       {formatBRL(row.ticketMedio)}
                     </td>
-                    <td className="px-5 py-3 text-right text-slate-700 tabular-nums">
+                    <td className="px-5 py-3 text-right text-slate-700 dark:text-slate-300 tabular-nums">
                       {formatPercent(row.participacao)}
                     </td>
                   </tr>
@@ -713,7 +718,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ promotores }) => {
             </tbody>
             {filteredAtivos.length > 0 && (
               <tfoot>
-                <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                <tr className="border-t-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 font-semibold text-slate-900 dark:text-slate-100">
                   <td
                     colSpan={viewMode === 'loja' ? 2 : 1}
                     className="px-5 py-3 text-xs uppercase tracking-wider"

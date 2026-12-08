@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import type * as XLSXTypes from 'xlsx';
 import {
   ImportSummary,
   PagadorType,
@@ -66,7 +66,10 @@ function findColumnIndex(headers: string[], candidates: string[]): number {
   return -1;
 }
 
-function parseRepresentantesSheet(sheet: XLSX.WorkSheet): RepresentanteBank[] {
+function parseRepresentantesSheet(
+  XLSX: typeof XLSXTypes,
+  sheet: XLSXTypes.WorkSheet
+): RepresentanteBank[] {
   const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
     header: 1,
     defval: '',
@@ -162,7 +165,10 @@ function parseRepresentantesSheet(sheet: XLSX.WorkSheet): RepresentanteBank[] {
   return result;
 }
 
-function parseTransferenciasNames(sheet: XLSX.WorkSheet): Set<string> {
+function parseTransferenciasNames(
+  XLSX: typeof XLSXTypes,
+  sheet: XLSXTypes.WorkSheet
+): Set<string> {
   const names = new Set<string>();
   const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
     header: 1,
@@ -212,6 +218,7 @@ export interface ParseExcelResult {
 }
 
 export async function parseExcelFile(file: File): Promise<ParseExcelResult> {
+  const XLSX = await import('xlsx');
   const buffer = await file.arrayBuffer();
   const workbook = XLSX.read(buffer, { type: 'array' });
   const sheetNames = workbook.SheetNames;
@@ -247,12 +254,12 @@ export async function parseExcelFile(file: File): Promise<ParseExcelResult> {
 
   // 2. Parse Representantes bank accounts
   const representantes: RepresentanteBank[] = representantesSheetName
-    ? parseRepresentantesSheet(workbook.Sheets[representantesSheetName])
+    ? parseRepresentantesSheet(XLSX, workbook.Sheets[representantesSheetName])
     : [];
 
   // 3. Parse Transferências names for cross-referencing
   const transferenciasNames = transferenciasSheetName
-    ? parseTransferenciasNames(workbook.Sheets[transferenciasSheetName])
+    ? parseTransferenciasNames(XLSX, workbook.Sheets[transferenciasSheetName])
     : new Set<string>();
 
   // 4. Parse PROMOTORES sheet (ignoring rows 1..4 totals/subtotals, header at row 5 = index 4)

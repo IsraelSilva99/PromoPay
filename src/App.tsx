@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Archive,
   BarChart3,
   Building2,
@@ -7,11 +8,13 @@ import {
   Download,
   FileSpreadsheet,
   Info,
+  Moon,
   Plus,
   RotateCcw,
+  Sun,
   Upload,
-  Users,
   UserCheck,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -32,13 +35,25 @@ import { CanceladosTab } from './components/CanceladosTab';
 import { BicoModal } from './components/BicoModal';
 import { CancelModal, ReactivateModal } from './components/CancelModal';
 import { ImportModal } from './components/ImportModal';
+import { ConfirmModal } from './components/ConfirmModal';
+import { HistoryModal } from './components/HistoryModal';
 
 const STORAGE_KEYS = {
   PROMOTORES: 'bicos_app_promotores_v1',
   REPRESENTANTES: 'bicos_app_representantes_v1',
   SUMMARY: 'bicos_app_import_summary_v1',
   IS_SAMPLE: 'bicos_app_is_sample_v1',
+  THEME: 'promopay_theme_v1',
 };
+
+type ToastVariant = 'success' | 'info' | 'warning';
+
+interface ToastState {
+  id: number;
+  title: string;
+  message?: string;
+  variant: ToastVariant;
+}
 
 function loadFromStorage<T>(key: string, fallback: T): T {
   try {
@@ -51,6 +66,17 @@ function loadFromStorage<T>(key: string, fallback: T): T {
 }
 
 export function App() {
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+      if (saved === 'dark') return true;
+      if (saved === 'light') return false;
+      return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+    } catch {
+      return false;
+    }
+  });
+
   const [promotores, setPromotores] = useState<Promotor[]>(() =>
     loadFromStorage<Promotor[]>(STORAGE_KEYS.PROMOTORES, SAMPLE_PROMOTORES)
   );
@@ -79,17 +105,34 @@ export function App() {
   );
   const [reactivatingPromotor, setReactivatingPromotor] =
     useState<Promotor | null>(null);
+  const [historyPromotor, setHistoryPromotor] = useState<Promotor | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
 
   // Toast
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
+  const showToast = (
+    title: string,
+    variant: ToastVariant = 'success',
+    message?: string
+  ) => {
+    const id = Date.now();
+    setToast({ id, title, message, variant });
     setTimeout(() => {
-      setToast((curr) => (curr === msg ? null : curr));
-    }, 3500);
+      setToast((curr) => (curr?.id === id ? null : curr));
+    }, 4000);
   };
+
+  // Sync dark mode class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+    try {
+      localStorage.setItem(STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
+    } catch {
+      // ignore
+    }
+  }, [isDark]);
 
   // Persist to localStorage automatically
   useEffect(() => {
@@ -159,9 +202,11 @@ export function App() {
       return [promotor, ...prev];
     });
     showToast(
+      editingPromotor ? 'Promotor atualizado' : 'Novo bico cadastrado',
+      'success',
       editingPromotor
-        ? `Promotor "${promotor.nome}" atualizado com sucesso.`
-        : `Novo bico "${promotor.nome}" cadastrado e conciliado!`
+        ? `"${promotor.nome}" foi atualizado na base ativa.`
+        : `"${promotor.nome}" foi adicionado e conciliado automaticamente.`
     );
     setEditingPromotor(null);
   };
@@ -184,7 +229,11 @@ export function App() {
         };
       })
     );
-    showToast('Bico cancelado e movido para a aba Cancelados.');
+    showToast(
+      'Bico cancelado',
+      'warning',
+      'Registro movido para a aba Cancelados e valor zerado na programação.'
+    );
   };
 
   const handleConfirmReactivate = (id: string, novoValor: number) => {
@@ -202,7 +251,11 @@ export function App() {
         };
       })
     );
-    showToast('Promotor reativado com sucesso na programação vigente!');
+    showToast(
+      'Promotor reativado',
+      'success',
+      'O registro retornou para Promotores Ativos e foi incluído nos cálculos.'
+    );
   };
 
   const handleSaveRepresentante = (rep: RepresentanteBank) => {
@@ -215,7 +268,11 @@ export function App() {
       }
       return [...prev, rep];
     });
-    showToast(`Dados bancários de "${rep.nome}" salvos.`);
+    showToast(
+      'Dados bancários salvos',
+      'success',
+      `Conta de "${rep.nome}" atualizada para repasse consolidado.`
+    );
   };
 
   const handleImportSuccess = (
@@ -229,7 +286,9 @@ export function App() {
     setIsSampleData(false);
     setActiveTab('dashboard');
     showToast(
-      `Planilha "${summary.fileName}" importada: ${summary.ativosCount} ativos e ${summary.canceladosCount} cancelados.`
+      'Planilha importada com sucesso',
+      'success',
+      `${summary.fileName}: ${summary.ativosCount} ativos e ${summary.canceladosCount} cancelados.`
     );
   };
 
@@ -239,26 +298,33 @@ export function App() {
     setImportSummary(null);
     setIsSampleData(true);
     setActiveTab('dashboard');
-    showToast('Dados de exemplo restaurados.');
+    showToast(
+      'Dados de exemplo carregados',
+      'info',
+      'Base demonstrativa restaurada com sucesso.'
+    );
   };
 
-  const handleReset = () => {
-    if (
-      window.confirm(
-        'Deseja limpar os dados atuais e abrir a janela de importação de planilha?'
-      )
-    ) {
-      setPromotores([]);
-      setRepresentantes([]);
-      setImportSummary(null);
-      setIsSampleData(false);
-      setIsImportModalOpen(true);
-    }
+  const handleConfirmReset = () => {
+    setPromotores([]);
+    setRepresentantes([]);
+    setImportSummary(null);
+    setIsSampleData(false);
+    setIsImportModalOpen(true);
+    showToast(
+      'Base limpa',
+      'info',
+      'Importe sua nova planilha .xlsx ou carregue os dados de exemplo.'
+    );
   };
 
-  const handleExport = () => {
-    exportFinancialReport(promotores, representantes);
-    showToast('Programação Financeira (.xlsx) exportada com 4 abas!');
+  const handleExport = async () => {
+    await exportFinancialReport(promotores, representantes);
+    showToast(
+      'Relatório financeiro exportado',
+      'success',
+      'Arquivo .xlsx gerado com as 4 abas prontas para o Financeiro.'
+    );
   };
 
   const tabs: {
@@ -305,9 +371,9 @@ export function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col transition-colors duration-200">
       {/* Top Application Header */}
-      <header className="border-b border-slate-200 bg-white">
+      <header className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 transition-colors">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 py-3.5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             {/* Brand */}
@@ -316,10 +382,14 @@ export function App() {
                 <FileSpreadsheet className="h-5 w-5" />
               </div>
               <div>
-                <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">
-                  PromoPay <span className="font-normal text-slate-400">|</span> Gestão & Pagamento de Promotores (Bicos)
+                <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-tight">
+                  PromoPay{' '}
+                  <span className="font-normal text-slate-400 dark:text-slate-600">
+                    |
+                  </span>{' '}
+                  Gestão & Pagamento de Promotores (Bicos)
                 </h1>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Auditoria financeira, conciliação e programação de repasses
                   {importSummary ? ` · Base: ${importSummary.fileName}` : ''}
                 </p>
@@ -337,21 +407,21 @@ export function App() {
                 className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
-                + Novo Bico
+                Novo Bico
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsImportModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-colors cursor-pointer"
               >
-                <Upload className="h-3.5 w-3.5 text-slate-500" />
+                <Upload className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
                 Importar Planilha
               </button>
 
               <button
                 type="button"
-                onClick={handleExport}
+                onClick={() => void handleExport()}
                 disabled={promotores.length === 0}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
               >
@@ -361,12 +431,27 @@ export function App() {
 
               <button
                 type="button"
-                onClick={handleReset}
+                onClick={() => setIsResetConfirmOpen(true)}
                 title="Resetar base atual e reimportar planilha"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 px-2.5 py-2 text-xs font-medium text-slate-600 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-2.5 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Resetar</span>
+              </button>
+
+              {/* Theme Toggle */}
+              <button
+                type="button"
+                onClick={() => setIsDark((prev) => !prev)}
+                title={isDark ? 'Mudar para tema claro' : 'Mudar para tema escuro'}
+                aria-label="Alternar tema claro/escuro"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-amber-300 transition-colors cursor-pointer"
+              >
+                {isDark ? (
+                  <Sun className="h-4 w-4" />
+                ) : (
+                  <Moon className="h-4 w-4" />
+                )}
               </button>
             </div>
           </div>
@@ -387,8 +472,8 @@ export function App() {
                   }}
                   className={`inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                     isActive
-                      ? 'border-blue-600 text-blue-700'
-                      : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
+                      ? 'border-blue-600 dark:border-blue-400 text-blue-700 dark:text-blue-400'
+                      : 'border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
                   {tab.icon}
@@ -398,8 +483,8 @@ export function App() {
                     <span
                       className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                         isActive
-                          ? 'bg-blue-100 text-blue-700'
-                          : 'bg-slate-100 text-slate-600'
+                          ? 'bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
                       }`}
                     >
                       {tab.badge}
@@ -423,11 +508,10 @@ export function App() {
 
       {/* Main Content */}
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 sm:px-6 py-6 space-y-5">
-        {/* Sample Data Notice Banner */}
         {isSampleData && (
-          <div className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-blue-900">
+          <div className="rounded-xl border border-blue-200/80 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/30 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-blue-900 dark:text-blue-200">
             <div className="flex items-center gap-2">
-              <Info className="h-4 w-4 text-blue-600 shrink-0" />
+              <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
               <span>
                 <strong>Modo Demonstração:</strong> Você está visualizando dados de exemplo. Clique em{' '}
                 <strong>Importar Planilha</strong> para carregar seu arquivo <code>.xlsx</code> real.
@@ -436,18 +520,19 @@ export function App() {
             <button
               type="button"
               onClick={() => setIsImportModalOpen(true)}
-              className="shrink-0 font-semibold text-blue-700 hover:text-blue-900 underline cursor-pointer"
+              className="shrink-0 font-semibold text-blue-700 dark:text-blue-300 hover:underline cursor-pointer"
             >
               Importar minha planilha agora →
             </button>
           </div>
         )}
 
-        {/* Import Warnings Banner */}
         {importSummary && importSummary.warnings.length > 0 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 flex items-start justify-between gap-3">
+          <div className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-xs text-amber-900 dark:text-amber-200 flex items-start justify-between gap-3">
             <div className="space-y-1">
-              <p className="font-bold">Avisos da última importação ({importSummary.fileName}):</p>
+              <p className="font-bold">
+                Avisos da última importação ({importSummary.fileName}):
+              </p>
               <ul className="list-disc pl-4 space-y-0.5">
                 {importSummary.warnings.map((w, i) => (
                   <li key={i}>{w}</li>
@@ -459,15 +544,16 @@ export function App() {
               onClick={() =>
                 setImportSummary({ ...importSummary, warnings: [] })
               }
-              className="rounded p-1 text-amber-700 hover:bg-amber-100 cursor-pointer"
+              className="rounded p-1 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         )}
 
-        {/* Active Tab View */}
-        {activeTab === 'dashboard' && <DashboardTab promotores={promotores} />}
+        {activeTab === 'dashboard' && (
+          <DashboardTab promotores={promotores} isDark={isDark} />
+        )}
 
         {activeTab === 'promotores' && (
           <PromotoresTab
@@ -478,6 +564,7 @@ export function App() {
               setIsBicoModalOpen(true);
             }}
             onCancelRequest={(p) => setCancelingPromotor(p)}
+            onViewHistory={(p) => setHistoryPromotor(p)}
             onNewBico={() => {
               setEditingPromotor(null);
               setIsBicoModalOpen(true);
@@ -486,7 +573,13 @@ export function App() {
         )}
 
         {activeTab === 'transferencias' && (
-          <TransferenciasTab promotores={promotores} />
+          <TransferenciasTab
+            promotores={promotores}
+            onEdit={(p) => {
+              setEditingPromotor(p);
+              setIsBicoModalOpen(true);
+            }}
+          />
         )}
 
         {activeTab === 'representantes' && (
@@ -506,11 +599,11 @@ export function App() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 bg-white py-3.5 text-center text-xs text-slate-500 space-y-1">
+      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-3.5 text-center text-xs text-slate-500 dark:text-slate-400 space-y-1 transition-colors">
         <p>
           PromoPay — Gestão & Pagamento de Promotores (Bicos) · Persistência automática local via navegador
         </p>
-        <p className="font-medium text-slate-600">
+        <p className="font-medium text-slate-600 dark:text-slate-300">
           Feito com <span className="text-rose-500">❤</span> para Angela
         </p>
       </footer>
@@ -540,6 +633,11 @@ export function App() {
         onConfirm={handleConfirmReactivate}
       />
 
+      <HistoryModal
+        promotor={historyPromotor}
+        onClose={() => setHistoryPromotor(null)}
+      />
+
       <ImportModal
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
@@ -547,11 +645,64 @@ export function App() {
         onLoadSampleData={handleLoadSampleData}
       />
 
-      {/* Toast Notification */}
+      <ConfirmModal
+        isOpen={isResetConfirmOpen}
+        title="Resetar base atual?"
+        description="Todos os registros atuais salvos no navegador serão limpos e a janela de importação será aberta para você carregar uma nova planilha .xlsx."
+        confirmLabel="Sim, limpar e reimportar"
+        cancelLabel="Manter dados atuais"
+        variant="danger"
+        onConfirm={handleConfirmReset}
+        onClose={() => setIsResetConfirmOpen(false)}
+      />
+
+      {/* Rich Toast Notification */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-lg">
-          <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-          <span>{toast}</span>
+        <div className="fixed bottom-5 right-5 z-50 max-w-sm w-[calc(100vw-2.5rem)] animate-toast-in">
+          <div
+            className={`flex items-start gap-3 rounded-2xl border p-4 shadow-xl backdrop-blur-md ${
+              toast.variant === 'success'
+                ? 'border-emerald-200 dark:border-emerald-800/80 bg-white/95 dark:bg-slate-900/95'
+                : toast.variant === 'warning'
+                  ? 'border-amber-200 dark:border-amber-800/80 bg-white/95 dark:bg-slate-900/95'
+                  : 'border-blue-200 dark:border-blue-800/80 bg-white/95 dark:bg-slate-900/95'
+            }`}
+          >
+            <div
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                toast.variant === 'success'
+                  ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400'
+                  : toast.variant === 'warning'
+                    ? 'bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400'
+                    : 'bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400'
+              }`}
+            >
+              {toast.variant === 'success' ? (
+                <CheckCircle2 className="h-4 w-4" />
+              ) : toast.variant === 'warning' ? (
+                <AlertTriangle className="h-4 w-4" />
+              ) : (
+                <Info className="h-4 w-4" />
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                {toast.title}
+              </p>
+              {toast.message && (
+                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400 leading-snug">
+                  {toast.message}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       )}
     </div>

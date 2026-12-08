@@ -159,20 +159,22 @@ export const BicoModal: React.FC<BicoModalProps> = ({
     onClose();
   };
 
+  const inputClass =
+    'w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20';
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
-      <div className="my-8 w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/70 px-6 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 dark:bg-black/70 backdrop-blur-xs p-4 overflow-y-auto">
+      <div className="my-8 w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden animate-toast-in">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 px-6 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white">
               <UserPlus className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 {editingPromotor ? 'Editar Promotor (Bico)' : 'Cadastrar Novo Bico'}
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 O registro será refletido imediatamente nos indicadores e abas financeiras
               </p>
             </div>
@@ -180,7 +182,7 @@ export const BicoModal: React.FC<BicoModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 cursor-pointer"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -188,14 +190,14 @@ export const BicoModal: React.FC<BicoModalProps> = ({
 
         <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
           {error && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+            <div className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 px-4 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300">
               {error}
             </div>
           )}
 
-          {/* Pagador (Required Toggle) */}
+          {/* Pagador */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-2">
               Pagador (Obrigatório) *
             </label>
             <div className="grid grid-cols-2 gap-3">
@@ -208,22 +210,24 @@ export const BicoModal: React.FC<BicoModalProps> = ({
                 }}
                 className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
                   pagador === 'Empresa'
-                    ? 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-500/20'
-                    : 'border-slate-200 bg-white hover:bg-slate-50'
+                    ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/50 ring-2 ring-blue-500/20'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800'
                 }`}
               >
                 <div
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
                     pagador === 'Empresa'
                       ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 text-slate-500'
+                      : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'
                   }`}
                 >
                   <Building2 className="h-4 w-4" />
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-slate-900">Empresa</p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    Empresa
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Pagamento direto na conta do promotor
                   </p>
                 </div>
@@ -237,22 +241,24 @@ export const BicoModal: React.FC<BicoModalProps> = ({
                 }}
                 className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
                   pagador === 'Representante'
-                    ? 'border-indigo-600 bg-indigo-50/70 ring-2 ring-indigo-500/20'
-                    : 'border-slate-200 bg-white hover:bg-slate-50'
+                    ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/50 ring-2 ring-indigo-500/20'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800'
                 }`}
               >
                 <div
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
                     pagador === 'Representante'
                       ? 'bg-indigo-600 text-white'
-                      : 'bg-slate-100 text-slate-500'
+                      : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'
                   }`}
                 >
                   <Users className="h-4 w-4" />
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-slate-900">Representante</p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    Representante
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Repasse agrupado via representante
                   </p>
                 </div>
@@ -262,12 +268,12 @@ export const BicoModal: React.FC<BicoModalProps> = ({
 
           {/* Dados Pessoais */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 pb-1">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-1">
               Dados do Promotor
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Nome Completo *
                 </label>
                 <input
@@ -276,11 +282,11 @@ export const BicoModal: React.FC<BicoModalProps> = ({
                   value={nome}
                   onChange={(e) => setNome(e.target.value)}
                   placeholder="Ex: Maria Aparecida Silva"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className={inputClass}
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   CPF / CNPJ
                 </label>
                 <input
@@ -288,11 +294,11 @@ export const BicoModal: React.FC<BicoModalProps> = ({
                   value={cpf}
                   onChange={(e) => setCpf(e.target.value)}
                   placeholder="000.000.000-00"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className={inputClass}
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Telefone
                 </label>
                 <input
@@ -300,26 +306,26 @@ export const BicoModal: React.FC<BicoModalProps> = ({
                   value={telefone}
                   onChange={(e) => setTelefone(e.target.value)}
                   placeholder="(11) 99999-0000"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className={inputClass}
                 />
               </div>
             </div>
           </div>
 
-          {/* Vínculo Comercial e Valor */}
+          {/* Vínculo Comercial */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 pb-1">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-1">
               Vínculo Comercial & Valor Mensal
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Empresa Pagadora *
                 </label>
                 <select
                   value={empresa}
                   onChange={(e) => setEmpresa(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className={inputClass}
                 >
                   <option value="Silvianópolis Filial">Silvianópolis Filial</option>
                   <option value="PHILAR">PHILAR</option>
@@ -327,7 +333,7 @@ export const BicoModal: React.FC<BicoModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Valor Mensal do Pagamento (R$) *
                 </label>
                 <input
@@ -336,12 +342,12 @@ export const BicoModal: React.FC<BicoModalProps> = ({
                   value={pagamentoStr}
                   onChange={(e) => setPagamentoStr(e.target.value)}
                   placeholder="Ex: 650,00"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className={`${inputClass} font-semibold tabular-nums`}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Vendedor / Representante Responsável {pagador === 'Representante' ? '*' : ''}
                 </label>
                 <select
@@ -355,10 +361,12 @@ export const BicoModal: React.FC<BicoModalProps> = ({
                       setVendedor(e.target.value);
                     }
                   }}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className={inputClass}
                 >
                   <option value="">Selecione...</option>
-                  {pagador === 'Empresa' && <option value="Direto">Direto (Sem Representante)</option>}
+                  {pagador === 'Empresa' && (
+                    <option value="Direto">Direto (Sem Representante)</option>
+                  )}
                   {representantes.map((r) => (
                     <option key={r.id} value={r.nome}>
                       {r.nome}
@@ -374,7 +382,7 @@ export const BicoModal: React.FC<BicoModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Rede
                 </label>
                 <input
@@ -383,7 +391,7 @@ export const BicoModal: React.FC<BicoModalProps> = ({
                   value={rede}
                   onChange={(e) => setRede(e.target.value)}
                   placeholder="Ex: Atacadão, Assaí, Giga..."
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className={inputClass}
                 />
                 <datalist id="redes-datalist">
                   {existingRedes.map((r) => (
@@ -393,7 +401,7 @@ export const BicoModal: React.FC<BicoModalProps> = ({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Loja(s) Atendida(s)
                 </label>
                 <input
@@ -401,15 +409,14 @@ export const BicoModal: React.FC<BicoModalProps> = ({
                   value={loja}
                   onChange={(e) => setLoja(e.target.value)}
                   placeholder="Ex: Atacadão Marginal Tietê"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className={inputClass}
                 />
               </div>
             </div>
 
-            {/* Inline New Representative Mini-form */}
             {isNewRep && (
-              <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3">
-                <p className="text-xs font-bold text-indigo-900">
+              <div className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/40 p-4 space-y-3">
+                <p className="text-xs font-bold text-indigo-900 dark:text-indigo-200">
                   Novo Representante (será salvo na tabela de Dados Bancários)
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -418,21 +425,21 @@ export const BicoModal: React.FC<BicoModalProps> = ({
                     placeholder="Nome / Razão Social *"
                     value={newRepName}
                     onChange={(e) => setNewRepName(e.target.value)}
-                    className="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
                   />
                   <input
                     type="text"
                     placeholder="CNPJ / CPF"
                     value={newRepDoc}
                     onChange={(e) => setNewRepDoc(e.target.value)}
-                    className="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
                   />
                   <input
                     type="text"
                     placeholder="Banco"
                     value={newRepBanco}
                     onChange={(e) => setNewRepBanco(e.target.value)}
-                    className="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <input
@@ -440,14 +447,14 @@ export const BicoModal: React.FC<BicoModalProps> = ({
                       placeholder="Agência"
                       value={newRepAgencia}
                       onChange={(e) => setNewRepAgencia(e.target.value)}
-                      className="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                      className="rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
                     />
                     <input
                       type="text"
                       placeholder="Conta / PIX"
                       value={newRepConta}
                       onChange={(e) => setNewRepConta(e.target.value)}
-                      className="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                      className="rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -455,14 +462,14 @@ export const BicoModal: React.FC<BicoModalProps> = ({
             )}
           </div>
 
-          {/* Dados Bancários do Promotor */}
+          {/* Dados Bancários */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 pb-1">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-1">
               Dados Bancários do Promotor
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Banco
                 </label>
                 <input
@@ -470,11 +477,11 @@ export const BicoModal: React.FC<BicoModalProps> = ({
                   value={banco}
                   onChange={(e) => setBanco(e.target.value)}
                   placeholder="Ex: 341 - Itaú, Nubank..."
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className={inputClass}
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Agência
                 </label>
                 <input
@@ -482,17 +489,17 @@ export const BicoModal: React.FC<BicoModalProps> = ({
                   value={agencia}
                   onChange={(e) => setAgencia(e.target.value)}
                   placeholder="0001"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className={inputClass}
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Tipo de Conta
                 </label>
                 <select
                   value={tipoConta}
                   onChange={(e) => setTipoConta(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className={inputClass}
                 >
                   <option value="C/C">C/C</option>
                   <option value="C/P">C/P</option>
@@ -500,7 +507,7 @@ export const BicoModal: React.FC<BicoModalProps> = ({
                 </select>
               </div>
               <div className="col-span-2 sm:col-span-4">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Número da Conta / Chave PIX
                 </label>
                 <input
@@ -508,18 +515,17 @@ export const BicoModal: React.FC<BicoModalProps> = ({
                   value={conta}
                   onChange={(e) => setConta(e.target.value)}
                   placeholder="Ex: 12345-6 ou chave PIX"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className={inputClass}
                 />
               </div>
             </div>
           </div>
 
-          {/* Footer */}
-          <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200">
+          <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200 dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-700 transition-colors cursor-pointer"
+              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
             >
               Cancelar
             </button>

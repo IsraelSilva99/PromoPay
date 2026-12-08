@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import type * as XLSXTypes from 'xlsx';
 import { Promotor, RepresentanteBank } from '../types';
 import {
   calculateConciliation,
@@ -21,7 +21,8 @@ function autoFitColumns(rows: unknown[][]): { wch: number }[] {
 }
 
 function applyCurrencyFormat(
-  ws: XLSX.WorkSheet,
+  XLSX: typeof XLSXTypes,
+  ws: XLSXTypes.WorkSheet,
   colIndices: number[],
   startRow: number,
   endRow: number
@@ -44,10 +45,11 @@ function applyCurrencyFormat(
  * 3. Programacao_Representantes
  * 4. Base_Completa_Auditoria
  */
-export function exportFinancialReport(
+export async function exportFinancialReport(
   promotores: Promotor[],
   representantes: RepresentanteBank[]
-): void {
+): Promise<void> {
+  const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
   const now = new Date();
   const dataEmissao = now.toLocaleString('pt-BR');
@@ -140,8 +142,8 @@ export function exportFinancialReport(
 
   const wsResumo = XLSX.utils.aoa_to_sheet(resumoRows);
   wsResumo['!cols'] = autoFitColumns(resumoRows);
-  applyCurrencyFormat(wsResumo, [2], 5, 8);
-  applyCurrencyFormat(wsResumo, [2], empresaStartRow, empresaEndRow);
+  applyCurrencyFormat(XLSX, wsResumo, [2], 5, 8);
+  applyCurrencyFormat(XLSX, wsResumo, [2], empresaStartRow, empresaEndRow);
   XLSX.utils.book_append_sheet(wb, wsResumo, 'Resumo_Conciliacao');
 
   // =========================================================================
@@ -207,7 +209,7 @@ export function exportFinancialReport(
 
   const wsTransf = XLSX.utils.aoa_to_sheet(transfRows);
   wsTransf['!cols'] = autoFitColumns(transfRows);
-  applyCurrencyFormat(wsTransf, [9], 0, transfRows.length - 1);
+  applyCurrencyFormat(XLSX, wsTransf, [9], 0, transfRows.length - 1);
   XLSX.utils.book_append_sheet(wb, wsTransf, 'Programacao_Transferencias');
 
   // =========================================================================
@@ -296,7 +298,7 @@ export function exportFinancialReport(
 
   const wsRep = XLSX.utils.aoa_to_sheet(repRows);
   wsRep['!cols'] = autoFitColumns(repRows);
-  applyCurrencyFormat(wsRep, [8], 0, repRows.length - 1);
+  applyCurrencyFormat(XLSX, wsRep, [8], 0, repRows.length - 1);
   XLSX.utils.book_append_sheet(wb, wsRep, 'Programacao_Representantes');
 
   // =========================================================================
@@ -345,7 +347,7 @@ export function exportFinancialReport(
 
   const wsAudit = XLSX.utils.aoa_to_sheet(auditRows);
   wsAudit['!cols'] = autoFitColumns(auditRows);
-  applyCurrencyFormat(wsAudit, [13, 14], 1, auditRows.length - 1);
+  applyCurrencyFormat(XLSX, wsAudit, [13, 14], 1, auditRows.length - 1);
   XLSX.utils.book_append_sheet(wb, wsAudit, 'Base_Completa_Auditoria');
 
   const dateTag = now.toISOString().slice(0, 10);
@@ -355,7 +357,8 @@ export function exportFinancialReport(
 /**
  * Downloads a ready-to-use 3-tab sample template (.xlsx) matching the expected import structure.
  */
-export function downloadSampleTemplate(): void {
+export async function downloadSampleTemplate(): Promise<void> {
+  const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
 
   // Tab 1: PROMOTORES (rows 1..4 summary, row 5 header)
