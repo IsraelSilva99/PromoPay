@@ -1,7 +1,42 @@
 import React from 'react';
 import { CalendarDays, X } from 'lucide-react';
 import { Promotor } from '../types';
-import { formatBRL, sumMoney } from '../utils/format';
+import { formatBRL, normalizeText, sumMoney } from '../utils/format';
+
+const MONTH_ORDER: Record<string, number> = {
+  janeiro: 1,
+  jan: 1,
+  fevereiro: 2,
+  fev: 2,
+  marco: 3,
+  mar: 3,
+  abril: 4,
+  abr: 4,
+  maio: 5,
+  mai: 5,
+  junho: 6,
+  jun: 6,
+  julho: 7,
+  jul: 7,
+  agosto: 8,
+  ago: 8,
+  setembro: 9,
+  set: 9,
+  outubro: 10,
+  out: 10,
+  novembro: 11,
+  nov: 11,
+  dezembro: 12,
+  dez: 12,
+};
+
+function getMonthRank(label: string): number {
+  const norm = normalizeText(label);
+  for (const [k, v] of Object.entries(MONTH_ORDER)) {
+    if (norm.startsWith(k) || norm.includes(k)) return v;
+  }
+  return 99;
+}
 
 interface HistoryModalProps {
   promotor: Promotor | null;
@@ -14,7 +49,9 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
 }) => {
   if (!promotor) return null;
 
-  const entries = Object.entries(promotor.historicoMensal || {});
+  const entries = Object.entries(promotor.historicoMensal || {}).sort(
+    ([a], [b]) => getMonthRank(a) - getMonthRank(b)
+  );
   const totalAcumulado = sumMoney(entries.map(([, v]) => v));
   const media = entries.length > 0 ? totalAcumulado / entries.length : 0;
 

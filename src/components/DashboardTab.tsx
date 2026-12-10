@@ -59,6 +59,52 @@ interface DashboardTabProps {
   onImportFaturamentoWorkbook: (parsed: ParsedFaturamentoWorkbook) => void;
 }
 
+const MONTH_ORDER: Record<string, number> = {
+  janeiro: 1,
+  jan: 1,
+  fevereiro: 2,
+  fev: 2,
+  marco: 3,
+  mar: 3,
+  abril: 4,
+  abr: 4,
+  maio: 5,
+  mai: 5,
+  junho: 6,
+  jun: 6,
+  julho: 7,
+  jul: 7,
+  agosto: 8,
+  ago: 8,
+  setembro: 9,
+  set: 9,
+  outubro: 10,
+  out: 10,
+  novembro: 11,
+  nov: 11,
+  dezembro: 12,
+  dez: 12,
+};
+
+function getPeriodSortWeight(label: string): number {
+  const norm = normalizeText(label);
+  if (norm.includes('media') || norm.includes('acumulado')) {
+    return 999999; // Always last
+  }
+  // Extract optional year suffix like _26 or 2026
+  const yearMatch = norm.match(/(?:20)?(\d{2})\b/);
+  const year = yearMatch ? parseInt(yearMatch[1], 10) : 0;
+
+  let month = 50;
+  for (const [name, num] of Object.entries(MONTH_ORDER)) {
+    if (norm.startsWith(name) || norm.includes(name)) {
+      month = num;
+      break;
+    }
+  }
+  return year * 100 + month;
+}
+
 const BAR_COLORS = [
   '#3b82f6',
   '#2563eb',
@@ -97,6 +143,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   // Local text drafts for company revenue inputs so typing is smooth
   const [empDrafts, setEmpDrafts] = useState<Record<string, string>>({});
+
+  const sortedPeriodEntries = useMemo(() => {
+    return Object.entries(faturamentoPeriods).sort(
+      ([, a], [, b]) =>
+        getPeriodSortWeight(a.label) - getPeriodSortWeight(b.label)
+    );
+  }, [faturamentoPeriods]);
 
   const ativosAll = useMemo(
     () => promotores.filter((p) => p.status === 'Ativo'),
@@ -442,7 +495,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {Object.keys(faturamentoPeriods).length > 1 && (
+            {sortedPeriodEntries.length > 1 && (
               <div className="flex items-center gap-1.5">
                 <label
                   htmlFor="fat-period-select"
@@ -456,9 +509,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   onChange={(e) => onSelectFaturamentoPeriod(e.target.value)}
                   className="rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/60 px-2.5 py-1.5 text-xs font-semibold text-emerald-900 dark:text-emerald-200 focus:border-emerald-500 focus:outline-none"
                 >
-                  {Object.keys(faturamentoPeriods).map((key) => (
+                  {sortedPeriodEntries.map(([key, snap]) => (
                     <option key={key} value={key}>
-                      {faturamentoPeriods[key].label}
+                      {snap.label}
                     </option>
                   ))}
                 </select>
@@ -562,13 +615,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         </div>
 
         {/* Histórico de Meses Anteriores (1 clique para alternar mês) */}
-        {Object.keys(faturamentoPeriods).length > 1 && (
+        {sortedPeriodEntries.length > 1 && (
           <div className="pt-2.5 border-t border-slate-100">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">
               Meses importados do Volume de Vendas (clique para consultar qualquer mês anterior):
             </p>
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
-              {Object.entries(faturamentoPeriods).map(([key, snap]) => {
+              {sortedPeriodEntries.map(([key, snap]) => {
                 const isSelected = key === selectedFaturamentoPeriod;
                 const empSum =
                   selectedEmpresa !== 'TODAS'
