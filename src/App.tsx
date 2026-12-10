@@ -14,10 +14,8 @@ import {
   KeyRound,
   Loader2,
   LogOut,
-  Moon,
   Plus,
   RotateCcw,
-  Sun,
   Upload,
   UserCheck,
   Users,
@@ -94,16 +92,7 @@ function loadFromStorage<T>(key: string, fallback: T): T {
 }
 
 export function App() {
-  const [isDark, setIsDark] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.THEME);
-      if (saved === 'dark') return true;
-      if (saved === 'light') return false;
-      return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
-    } catch {
-      return false;
-    }
-  });
+  const isDark = true;
 
   // Supabase Auth state
   const [session, setSession] = useState<Session | null>(null);
@@ -182,15 +171,10 @@ export function App() {
     }, 4200);
   };
 
-  // Sync dark mode class on <html>
+  // Ensure dark mode is always active
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark);
-    try {
-      localStorage.setItem(STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
-    } catch {
-      // ignore
-    }
-  }, [isDark]);
+    document.documentElement.classList.add('dark');
+  }, []);
 
   // Listen to Supabase Auth session
   useEffect(() => {
@@ -695,12 +679,7 @@ export function App() {
 
   // Require login whenever Supabase is configured
   if (isSupabaseConfigured && !session) {
-    return (
-      <LoginScreen
-        isDark={isDark}
-        onToggleDark={() => setIsDark((prev) => !prev)}
-      />
-    );
+    return <LoginScreen />;
   }
 
   const tabs: {
@@ -796,9 +775,7 @@ export function App() {
                   )}
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {session?.user?.email
-                    ? `Conectado como ${session.user.email}`
-                    : 'Auditoria financeira, conciliação e programação de repasses'}
+                  Auditoria financeira, conciliação e programação de repasses
                   {importSummary ? ` · Base: ${importSummary.fileName}` : ''}
                 </p>
               </div>
@@ -845,21 +822,6 @@ export function App() {
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span className="hidden xl:inline">Resetar</span>
-              </button>
-
-              {/* Theme Toggle */}
-              <button
-                type="button"
-                onClick={() => setIsDark((prev) => !prev)}
-                title={isDark ? 'Mudar para tema claro' : 'Mudar para tema escuro'}
-                aria-label="Alternar tema claro/escuro"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-amber-300 transition-colors cursor-pointer"
-              >
-                {isDark ? (
-                  <Sun className="h-4 w-4" />
-                ) : (
-                  <Moon className="h-4 w-4" />
-                )}
               </button>
 
               {/* Account actions when Supabase Auth is active */}

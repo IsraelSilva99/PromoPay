@@ -7,20 +7,10 @@ import {
   Lock,
   LogIn,
   Mail,
-  Moon,
-  Sun,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
-interface LoginScreenProps {
-  isDark: boolean;
-  onToggleDark: () => void;
-}
-
-export const LoginScreen: React.FC<LoginScreenProps> = ({
-  isDark,
-  onToggleDark,
-}) => {
+export const LoginScreen: React.FC = () => {
   const [email, setEmail] = useState('admin@promopay.com');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -69,18 +59,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-between p-4 transition-colors duration-200">
-      {/* Top right theme toggle */}
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={onToggleDark}
-          title={isDark ? 'Mudar para tema claro' : 'Mudar para tema escuro'}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-amber-300 shadow-2xs transition-colors cursor-pointer"
-        >
-          {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </button>
-      </div>
+    <div className="min-h-screen bg-slate-950 flex flex-col justify-between p-4">
+      <div />
 
       {/* Centered Login Card */}
       <div className="mx-auto w-full max-w-md my-auto py-8">
