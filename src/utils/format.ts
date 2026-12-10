@@ -271,6 +271,32 @@ export function findFaturamentoForRede(
     if (bestKey) return faturamentoRedes[bestKey];
   }
 
+  // 6. Fallback on Razão Social / Cliente keys ("matriz::cliente") from Volume de Venda
+  // Useful when PROMOTORES.REDE uses the registered legal name (e.g. SENDAS, ACDA)
+  // while Volume de Venda.Matriz uses the trade name (Nome Fantasia).
+  if (compact.length >= 3) {
+    const clientKeys = Object.keys(faturamentoRedes).filter(
+      (k) => k.includes('::') && faturamentoRedes[k] > 0
+    );
+    const matchingClients = clientKeys.filter((k) => {
+      const clientPart = k.split('::')[1] || '';
+      if (!clientPart) return false;
+      const clientCompact = clientPart.replace(/\s+/g, '');
+      if (clientPart.includes(norm) || clientCompact.includes(compact)) {
+        return true;
+      }
+      // If Rede has 2+ meaningful words (e.g. "Zat Santos"), require all tokens >= 3 chars
+      if (normTokens.length >= 2) {
+        return normTokens.every((t) => clientPart.includes(t));
+      }
+      return false;
+    });
+
+    if (matchingClients.length > 0) {
+      return sumMoney(matchingClients.map((k) => faturamentoRedes[k]));
+    }
+  }
+
   return 0;
 }
 

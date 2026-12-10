@@ -40,6 +40,10 @@ import {
   sumMoney,
 } from '../utils/format';
 import { parseFaturamentoRedesFile } from '../utils/excelParser';
+import {
+  FaturamentoLinkModal,
+  FaturamentoLinkTarget,
+} from './FaturamentoLinkModal';
 
 interface DashboardTabProps {
   promotores: Promotor[];
@@ -84,8 +88,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const [tableSearch, setTableSearch] = useState('');
   const [expandedRedes, setExpandedRedes] = useState<Record<string, boolean>>({});
   const [viewMode, setViewMode] = useState<'rede' | 'loja'>('rede');
-  const [editingFatKey, setEditingFatKey] = useState<string | null>(null);
-  const [editingFatVal, setEditingFatVal] = useState<string>('');
+  const [linkTarget, setLinkTarget] = useState<FaturamentoLinkTarget | null>(
+    null
+  );
   const [importingFat, setImportingFat] = useState(false);
   const fatFileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -327,19 +332,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     }
   };
 
-  const startEditFat = (key: string, currentVal: number) => {
-    setEditingFatKey(key);
-    setEditingFatVal(
-      currentVal > 0 ? currentVal.toFixed(2).replace('.', ',') : ''
-    );
-  };
-
-  const commitEditFat = () => {
-    if (!editingFatKey) return;
-    const val = parseMoneyValue(editingFatVal);
-    onUpdateFaturamentoRede(editingFatKey, val);
-    setEditingFatKey(null);
-    setEditingFatVal('');
+  const openLinkModal = (
+    key: string,
+    label: string,
+    isLoja: boolean,
+    currentValue: number
+  ) => {
+    setLinkTarget({ key, label, isLoja, currentValue });
   };
 
   const chartGridColor = isDark ? '#1e293b' : '#f1f5f9';
@@ -906,7 +905,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 ) : (
                   filteredRedeTable.map((row) => {
                     const isOpen = !!expandedRedes[row.rede];
-                    const isEditing = editingFatKey === row.redeKey;
                     return (
                       <React.Fragment key={row.rede}>
                         <tr className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors">
@@ -936,33 +934,23 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                             {formatBRL(row.ticketMedio)}
                           </td>
                           <td className="px-3 py-3 text-right tabular-nums">
-                            {isEditing ? (
-                              <input
-                                type="text"
-                                autoFocus
-                                value={editingFatVal}
-                                onChange={(e) => setEditingFatVal(e.target.value)}
-                                onBlur={commitEditFat}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') commitEditFat();
-                                  if (e.key === 'Escape') setEditingFatKey(null);
-                                }}
-                                className="w-28 rounded border border-blue-500 bg-white dark:bg-slate-800 px-2 py-0.5 text-right text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none"
-                              />
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  startEditFat(row.redeKey, row.faturamentoRede)
-                                }
-                                title="Clique para informar ou editar o faturamento desta rede"
-                                className="text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 underline decoration-dashed underline-offset-4 cursor-pointer"
-                              >
-                                {row.faturamentoRede > 0
-                                  ? formatBRL(row.faturamentoRede)
-                                  : 'Informar'}
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openLinkModal(
+                                  row.redeKey,
+                                  row.rede,
+                                  false,
+                                  row.faturamentoRede
+                                )
+                              }
+                              title="Clique para vincular a uma Matriz do Volume de Vendas ou informar valor manual"
+                              className="text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 underline decoration-dashed underline-offset-4 cursor-pointer"
+                            >
+                              {row.faturamentoRede > 0
+                                ? formatBRL(row.faturamentoRede)
+                                : 'Vincular / Informar'}
+                            </button>
                           </td>
                           <td className="px-3 py-3 text-right font-semibold text-blue-700 dark:text-blue-400 tabular-nums">
                             {row.faturamentoRede > 0
@@ -979,78 +967,59 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                           </td>
                         </tr>
                         {isOpen &&
-                          row.lojas.map((loja) => {
-                            const isEditingLoja = editingFatKey === loja.lojaKey;
-                            return (
-                              <tr
-                                key={loja.lojaKey}
-                                className="bg-slate-50/50 dark:bg-slate-950/40 text-xs"
-                              >
-                                <td className="pl-11 pr-4 py-2 text-slate-600 dark:text-slate-300">
-                                  <span className="inline-flex items-center gap-1.5">
-                                    <Store className="h-3.5 w-3.5 text-slate-400" />
-                                    {loja.loja}
-                                  </span>
-                                </td>
-                                <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-400 tabular-nums">
-                                  {loja.qtd}
-                                </td>
-                                <td className="px-3 py-2 text-right font-medium text-slate-800 dark:text-slate-200 tabular-nums">
-                                  {formatBRL(loja.total)}
-                                </td>
-                                <td className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 tabular-nums">
-                                  {formatBRL(loja.ticketMedio)}
-                                </td>
-                                <td className="px-3 py-2 text-right tabular-nums">
-                                  {isEditingLoja ? (
-                                    <input
-                                      type="text"
-                                      autoFocus
-                                      value={editingFatVal}
-                                      onChange={(e) =>
-                                        setEditingFatVal(e.target.value)
-                                      }
-                                      onBlur={commitEditFat}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter') commitEditFat();
-                                        if (e.key === 'Escape')
-                                          setEditingFatKey(null);
-                                      }}
-                                      className="w-24 rounded border border-blue-500 bg-white dark:bg-slate-800 px-2 py-0.5 text-right text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none"
-                                    />
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        startEditFat(
-                                          loja.lojaKey,
-                                          loja.faturamentoLoja
-                                        )
-                                      }
-                                      className="text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 underline decoration-dashed underline-offset-4 cursor-pointer"
-                                    >
-                                      {loja.faturamentoLoja > 0
-                                        ? formatBRL(loja.faturamentoLoja)
-                                        : 'Informar'}
-                                    </button>
-                                  )}
-                                </td>
-                                <td className="px-3 py-2 text-right text-blue-600 dark:text-blue-400 tabular-nums">
+                          row.lojas.map((loja) => (
+                            <tr
+                              key={loja.lojaKey}
+                              className="bg-slate-50/50 dark:bg-slate-950/40 text-xs"
+                            >
+                              <td className="pl-11 pr-4 py-2 text-slate-600 dark:text-slate-300">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <Store className="h-3.5 w-3.5 text-slate-400" />
+                                  {loja.loja}
+                                </span>
+                              </td>
+                              <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-400 tabular-nums">
+                                {loja.qtd}
+                              </td>
+                              <td className="px-3 py-2 text-right font-medium text-slate-800 dark:text-slate-200 tabular-nums">
+                                {formatBRL(loja.total)}
+                              </td>
+                              <td className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 tabular-nums">
+                                {formatBRL(loja.ticketMedio)}
+                              </td>
+                              <td className="px-3 py-2 text-right tabular-nums">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openLinkModal(
+                                      loja.lojaKey,
+                                      `${row.rede} — ${loja.loja}`,
+                                      true,
+                                      loja.faturamentoLoja
+                                    )
+                                  }
+                                  className="text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 underline decoration-dashed underline-offset-4 cursor-pointer"
+                                >
                                   {loja.faturamentoLoja > 0
-                                    ? formatSharePercent(loja.pctFatLoja)
-                                    : '—'}
-                                </td>
-                                <td className="px-3 py-2 text-right text-emerald-600 dark:text-emerald-400 tabular-nums">
-                                  {nossoFaturamentoVigente > 0
-                                    ? formatSharePercent(loja.pctNossoFat)
-                                    : '—'}
-                                </td>
-                                <td className="px-4 py-2 text-right text-slate-500 dark:text-slate-400 tabular-nums">
-                                  {formatPercent(loja.participacao)}
-                                </td>
-                              </tr>
-                            );
-                          })}
+                                    ? formatBRL(loja.faturamentoLoja)
+                                    : 'Vincular'}
+                                </button>
+                              </td>
+                              <td className="px-3 py-2 text-right text-blue-600 dark:text-blue-400 tabular-nums">
+                                {loja.faturamentoLoja > 0
+                                  ? formatSharePercent(loja.pctFatLoja)
+                                  : '—'}
+                              </td>
+                              <td className="px-3 py-2 text-right text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                {nossoFaturamentoVigente > 0
+                                  ? formatSharePercent(loja.pctNossoFat)
+                                  : '—'}
+                              </td>
+                              <td className="px-4 py-2 text-right text-slate-500 dark:text-slate-400 tabular-nums">
+                                {formatPercent(loja.participacao)}
+                              </td>
+                            </tr>
+                          ))}
                       </React.Fragment>
                     );
                   })
@@ -1065,72 +1034,59 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   </td>
                 </tr>
               ) : (
-                flatLojaRows.map((row) => {
-                  const isEditingLoja = editingFatKey === row.lojaKey;
-                  return (
-                    <tr
-                      key={row.lojaKey}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
-                    >
-                      <td className="px-4 py-3 font-medium text-slate-700 dark:text-slate-300">
-                        {row.rede}
-                      </td>
-                      <td className="px-3 py-3 font-semibold text-slate-900 dark:text-slate-100">
-                        {row.loja}
-                      </td>
-                      <td className="px-3 py-3 text-right text-slate-700 dark:text-slate-300 tabular-nums">
-                        {row.qtd}
-                      </td>
-                      <td className="px-3 py-3 text-right font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
-                        {formatBRL(row.total)}
-                      </td>
-                      <td className="px-3 py-3 text-right text-slate-600 dark:text-slate-400 tabular-nums">
-                        {formatBRL(row.ticketMedio)}
-                      </td>
-                      <td className="px-3 py-3 text-right tabular-nums">
-                        {isEditingLoja ? (
-                          <input
-                            type="text"
-                            autoFocus
-                            value={editingFatVal}
-                            onChange={(e) => setEditingFatVal(e.target.value)}
-                            onBlur={commitEditFat}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') commitEditFat();
-                              if (e.key === 'Escape') setEditingFatKey(null);
-                            }}
-                            className="w-24 rounded border border-blue-500 bg-white dark:bg-slate-800 px-2 py-0.5 text-right text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none"
-                          />
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              startEditFat(row.lojaKey, row.faturamentoLoja)
-                            }
-                            className="text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 underline decoration-dashed underline-offset-4 cursor-pointer"
-                          >
-                            {row.faturamentoLoja > 0
-                              ? formatBRL(row.faturamentoLoja)
-                              : 'Informar'}
-                          </button>
-                        )}
-                      </td>
-                      <td className="px-3 py-3 text-right font-semibold text-blue-700 dark:text-blue-400 tabular-nums">
+                flatLojaRows.map((row) => (
+                  <tr
+                    key={row.lojaKey}
+                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
+                  >
+                    <td className="px-4 py-3 font-medium text-slate-700 dark:text-slate-300">
+                      {row.rede}
+                    </td>
+                    <td className="px-3 py-3 font-semibold text-slate-900 dark:text-slate-100">
+                      {row.loja}
+                    </td>
+                    <td className="px-3 py-3 text-right text-slate-700 dark:text-slate-300 tabular-nums">
+                      {row.qtd}
+                    </td>
+                    <td className="px-3 py-3 text-right font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
+                      {formatBRL(row.total)}
+                    </td>
+                    <td className="px-3 py-3 text-right text-slate-600 dark:text-slate-400 tabular-nums">
+                      {formatBRL(row.ticketMedio)}
+                    </td>
+                    <td className="px-3 py-3 text-right tabular-nums">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openLinkModal(
+                            row.lojaKey,
+                            `${row.rede} — ${row.loja}`,
+                            true,
+                            row.faturamentoLoja
+                          )
+                        }
+                        className="text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 underline decoration-dashed underline-offset-4 cursor-pointer"
+                      >
                         {row.faturamentoLoja > 0
-                          ? formatSharePercent(row.pctFatLoja)
-                          : '—'}
-                      </td>
-                      <td className="px-3 py-3 text-right font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                        {nossoFaturamentoVigente > 0
-                          ? formatSharePercent(row.pctNossoFat)
-                          : '—'}
-                      </td>
-                      <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-400 tabular-nums">
-                        {formatPercent(row.participacao)}
-                      </td>
-                    </tr>
-                  );
-                })
+                          ? formatBRL(row.faturamentoLoja)
+                          : 'Vincular / Informar'}
+                      </button>
+                    </td>
+                    <td className="px-3 py-3 text-right font-semibold text-blue-700 dark:text-blue-400 tabular-nums">
+                      {row.faturamentoLoja > 0
+                        ? formatSharePercent(row.pctFatLoja)
+                        : '—'}
+                    </td>
+                    <td className="px-3 py-3 text-right font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                      {nossoFaturamentoVigente > 0
+                        ? formatSharePercent(row.pctNossoFat)
+                        : '—'}
+                    </td>
+                    <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-400 tabular-nums">
+                      {formatPercent(row.participacao)}
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
             {filteredAtivos.length > 0 && (
@@ -1175,6 +1131,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           </table>
         </div>
       </div>
+
+      {/* 1-Click Revenue Linker Modal */}
+      <FaturamentoLinkModal
+        target={linkTarget}
+        faturamentoRedes={faturamentoRedes}
+        onSaveValue={onUpdateFaturamentoRede}
+        onClose={() => setLinkTarget(null)}
+      />
     </div>
   );
 };
