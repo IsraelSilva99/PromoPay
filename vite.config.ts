@@ -10,6 +10,7 @@ export default defineConfig({
         manualChunks: {
           recharts: ['recharts'],
           lucide: ['lucide-react'],
+          supabase: ['@supabase/supabase-js'],
         },
       },
     },
