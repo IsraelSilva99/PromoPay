@@ -183,8 +183,11 @@ const REDE_DOMAIN_ALIASES: Record<string, string[]> = {
   poupaki: ['poupaqui', 'poupa aqui', 'poupaki'],
   cholocandia: ['chocolandia'],
   chocolandia: ['chocolandia'],
-  centrosul: ['centro sul', 'centrosul'],
-  totalatacado: ['total', 'total atacado'],
+  centrosul: ['centro sul', 'centrosul', 'centro-sul'],
+  totalatacado: ['total', 'total atacado', 'total atacadao'],
+  totalatacadao: ['total', 'total atacado', 'total atacadao'],
+  olga: ['olga', 'supermercado olga'],
+  vilasul: ['vila sul', 'vilasul', 'vila-sul'],
   zatsantos: ['zat', 'zat santos'],
 };
 

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import {
   FaturamentoEmpresaMap,
+  FaturamentoHistoryState,
   FaturamentoPeriodSnapshot,
   FaturamentoRedesMap,
   ImportSummary,
@@ -67,9 +68,9 @@ const STORAGE_KEYS = {
   REPRESENTANTES: 'bicos_app_representantes_v1',
   FATURAMENTO_EMPRESA: 'bicos_app_fat_empresa_v1',
   FATURAMENTO_REDES: 'bicos_app_fat_redes_v1',
+  FATURAMENTO_HISTORY: 'bicos_app_fat_history_v1',
   SUMMARY: 'bicos_app_import_summary_v1',
   IS_SAMPLE: 'bicos_app_is_sample_v1',
-  THEME: 'promopay_theme_v1',
 };
 
 type ToastVariant = 'success' | 'info' | 'warning';
@@ -92,7 +93,7 @@ function loadFromStorage<T>(key: string, fallback: T): T {
 }
 
 export function App() {
-  const isDark = true;
+  const isDark = false;
 
   // Supabase Auth state
   const [session, setSession] = useState<Session | null>(null);
@@ -126,9 +127,21 @@ export function App() {
   );
   const [faturamentoPeriods, setFaturamentoPeriods] = useState<
     Record<string, FaturamentoPeriodSnapshot>
-  >({});
+  >(() => {
+    const saved = loadFromStorage<FaturamentoHistoryState | null>(
+      STORAGE_KEYS.FATURAMENTO_HISTORY,
+      null
+    );
+    return saved?.periods || {};
+  });
   const [selectedFaturamentoPeriod, setSelectedFaturamentoPeriod] =
-    useState<string>('');
+    useState<string>(() => {
+      const saved = loadFromStorage<FaturamentoHistoryState | null>(
+        STORAGE_KEYS.FATURAMENTO_HISTORY,
+        null
+      );
+      return saved?.selectedPeriod || '';
+    });
   const [importSummary, setImportSummary] = useState<ImportSummary | null>(() =>
     loadFromStorage<ImportSummary | null>(STORAGE_KEYS.SUMMARY, null)
   );
@@ -171,9 +184,9 @@ export function App() {
     }, 4200);
   };
 
-  // Ensure dark mode is always active
+  // Ensure light mode is always active
   useEffect(() => {
-    document.documentElement.classList.add('dark');
+    document.documentElement.classList.remove('dark');
   }, []);
 
   // Listen to Supabase Auth session
@@ -219,6 +232,12 @@ export function App() {
           setRepresentantes(data.representantes);
           setFaturamentoEmpresa(data.faturamentoEmpresa);
           setFaturamentoRedes(data.faturamentoRedes);
+          if (data.faturamentoHistory) {
+            setFaturamentoPeriods(data.faturamentoHistory.periods || {});
+            setSelectedFaturamentoPeriod(
+              data.faturamentoHistory.selectedPeriod || ''
+            );
+          }
           setImportSummary(data.importSummary);
           setIsSampleData(false);
         } else {
@@ -304,6 +323,34 @@ export function App() {
       // ignore
     }
   }, [importSummary, isSampleData]);
+
+  useEffect(() => {
+    try {
+      if (Object.keys(faturamentoPeriods).length > 0) {
+        const history: FaturamentoHistoryState = {
+          selectedPeriod: selectedFaturamentoPeriod,
+          periods: faturamentoPeriods,
+        };
+        localStorage.setItem(
+          STORAGE_KEYS.FATURAMENTO_HISTORY,
+          JSON.stringify(history)
+        );
+      }
+    } catch {
+      // ignore
+    }
+  }, [faturamentoPeriods, selectedFaturamentoPeriod]);
+
+  const currentFatHistory: FaturamentoHistoryState | null = useMemo(
+    () =>
+      Object.keys(faturamentoPeriods).length > 0
+        ? {
+            selectedPeriod: selectedFaturamentoPeriod,
+            periods: faturamentoPeriods,
+          }
+        : null,
+    [faturamentoPeriods, selectedFaturamentoPeriod]
+  );
 
   // Helper to run cloud sync with visual indicator
   const runCloudSync = async (task: () => Promise<void>) => {
@@ -506,7 +553,8 @@ export function App() {
           newReps,
           faturamentoEmpresa,
           mergedFatRedes,
-          summary
+          summary,
+          currentFatHistory
         )
       );
     }
@@ -538,7 +586,13 @@ export function App() {
     setFaturamentoEmpresa(next);
     if (userId) {
       void runCloudSync(() =>
-        saveSettingsCloud(userId, next, faturamentoRedes, importSummary)
+        saveSettingsCloud(
+          userId,
+          next,
+          faturamentoRedes,
+          importSummary,
+          currentFatHistory
+        )
       );
     }
   };
@@ -548,7 +602,13 @@ export function App() {
     setFaturamentoRedes(next);
     if (userId) {
       void runCloudSync(() =>
-        saveSettingsCloud(userId, faturamentoEmpresa, next, importSummary)
+        saveSettingsCloud(
+          userId,
+          faturamentoEmpresa,
+          next,
+          importSummary,
+          currentFatHistory
+        )
       );
     }
   };
@@ -575,6 +635,12 @@ export function App() {
       ? snap.faturamentoRedes
       : { ...faturamentoRedes, ...snap.faturamentoRedes };
 
+    const nextHistory: FaturamentoHistoryState = {
+      selectedPeriod: periodKey,
+      fileName: parsed.fileName,
+      periods: parsed.periods,
+    };
+
     setFaturamentoPeriods(parsed.periods);
     setSelectedFaturamentoPeriod(periodKey);
     setFaturamentoEmpresa(nextEmpresa);
@@ -582,7 +648,13 @@ export function App() {
 
     if (userId) {
       void runCloudSync(() =>
-        saveSettingsCloud(userId, nextEmpresa, nextRedes, importSummary)
+        saveSettingsCloud(
+          userId,
+          nextEmpresa,
+          nextRedes,
+          importSummary,
+          nextHistory
+        )
       );
     }
 
@@ -592,7 +664,7 @@ export function App() {
         : 'Faturamento das redes salvo',
       'success',
       parsed.isVolumeDeVenda
-        ? `${parsed.redesCount} redes + faturamento de PHILAR e Silvianópolis salvos na nuvem!`
+        ? `${parsed.redesCount} redes + todos os meses salvos na nuvem!`
         : `${parsed.redesCount} rede(s) atualizada(s) na nuvem a partir de "${parsed.fileName}".`
     );
   };
@@ -600,6 +672,10 @@ export function App() {
   const handleSelectFaturamentoPeriod = (periodKey: string) => {
     const snap = faturamentoPeriods[periodKey];
     if (!snap) return;
+    const nextHistory: FaturamentoHistoryState = {
+      selectedPeriod: periodKey,
+      periods: faturamentoPeriods,
+    };
     setSelectedFaturamentoPeriod(periodKey);
     setFaturamentoEmpresa(snap.faturamentoEmpresa);
     setFaturamentoRedes(snap.faturamentoRedes);
@@ -609,7 +685,8 @@ export function App() {
           userId,
           snap.faturamentoEmpresa,
           snap.faturamentoRedes,
-          importSummary
+          importSummary,
+          nextHistory
         )
       );
     }

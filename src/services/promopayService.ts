@@ -1,6 +1,8 @@
 import { supabase } from '../lib/supabase';
 import {
   FaturamentoEmpresaMap,
+  FaturamentoHistoryState,
+  FaturamentoPeriodSnapshot,
   FaturamentoRedesMap,
   ImportSummary,
   PagadorType,
@@ -47,11 +49,43 @@ interface RepresentanteRow {
   observacao: string | null;
 }
 
+interface StoredImportSummaryEnvelope {
+  __envelope?: true;
+  summary?: ImportSummary | null;
+  faturamentoHistory?: FaturamentoHistoryState | null;
+}
+
 interface AppSettingsRow {
   owner_id: string;
   faturamento_empresa: FaturamentoEmpresaMap | null;
   faturamento_redes: FaturamentoRedesMap | null;
-  import_summary: ImportSummary | null;
+  import_summary: (ImportSummary | StoredImportSummaryEnvelope) | null;
+}
+
+function compactFaturamentoHistory(
+  history: FaturamentoHistoryState | null
+): FaturamentoHistoryState | null {
+  if (!history || Object.keys(history.periods).length === 0) return null;
+  const compactPeriods: Record<string, FaturamentoPeriodSnapshot> = {};
+  for (const [key, snap] of Object.entries(history.periods)) {
+    // Store Rede-level keys (without ::loja) to keep JSONB payload compact and fast
+    const redeOnly: FaturamentoRedesMap = {};
+    for (const [rk, rv] of Object.entries(snap.faturamentoRedes)) {
+      if (!rk.includes('::') && rv > 0) {
+        redeOnly[rk] = rv;
+      }
+    }
+    compactPeriods[key] = {
+      label: snap.label,
+      faturamentoEmpresa: snap.faturamentoEmpresa,
+      faturamentoRedes: redeOnly,
+    };
+  }
+  return {
+    selectedPeriod: history.selectedPeriod,
+    fileName: history.fileName,
+    periods: compactPeriods,
+  };
 }
 
 function rowToPromotor(row: PromotorRow): Promotor {
@@ -155,6 +189,7 @@ export interface WorkspacePayload {
   representantes: RepresentanteBank[];
   faturamentoEmpresa: FaturamentoEmpresaMap;
   faturamentoRedes: FaturamentoRedesMap;
+  faturamentoHistory: FaturamentoHistoryState | null;
   importSummary: ImportSummary | null;
   hasAnyCloudData: boolean;
 }
@@ -195,12 +230,26 @@ export async function fetchWorkspaceData(
   const hasAnyCloudData =
     promotores.length > 0 || representantes.length > 0 || settings !== null;
 
+  const rawSummary = settings?.import_summary || null;
+  let importSummary: ImportSummary | null = null;
+  let faturamentoHistory: FaturamentoHistoryState | null = null;
+
+  if (rawSummary && typeof rawSummary === 'object') {
+    if ('__envelope' in rawSummary && rawSummary.__envelope) {
+      importSummary = rawSummary.summary || null;
+      faturamentoHistory = rawSummary.faturamentoHistory || null;
+    } else if ('fileName' in rawSummary) {
+      importSummary = rawSummary as ImportSummary;
+    }
+  }
+
   return {
     promotores,
     representantes,
     faturamentoEmpresa: settings?.faturamento_empresa || {},
     faturamentoRedes: settings?.faturamento_redes || {},
-    importSummary: settings?.import_summary || null,
+    faturamentoHistory,
+    importSummary,
     hasAnyCloudData,
   };
 }
@@ -244,15 +293,21 @@ export async function saveSettingsCloud(
   ownerId: string,
   faturamentoEmpresa: FaturamentoEmpresaMap,
   faturamentoRedes: FaturamentoRedesMap,
-  importSummary: ImportSummary | null
+  importSummary: ImportSummary | null,
+  faturamentoHistory: FaturamentoHistoryState | null = null
 ): Promise<void> {
   if (!supabase) return;
+  const envelope: StoredImportSummaryEnvelope = {
+    __envelope: true,
+    summary: importSummary,
+    faturamentoHistory: compactFaturamentoHistory(faturamentoHistory),
+  };
   const { error } = await supabase.from('app_settings').upsert(
     {
       owner_id: ownerId,
       faturamento_empresa: faturamentoEmpresa,
       faturamento_redes: faturamentoRedes,
-      import_summary: importSummary,
+      import_summary: envelope,
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'owner_id' }
@@ -266,7 +321,8 @@ export async function replaceWorkspaceCloud(
   representantes: RepresentanteBank[],
   faturamentoEmpresa: FaturamentoEmpresaMap,
   faturamentoRedes: FaturamentoRedesMap,
-  importSummary: ImportSummary | null
+  importSummary: ImportSummary | null,
+  faturamentoHistory: FaturamentoHistoryState | null = null
 ): Promise<void> {
   if (!supabase) return;
 
@@ -305,6 +361,7 @@ export async function replaceWorkspaceCloud(
     ownerId,
     faturamentoEmpresa,
     faturamentoRedes,
-    importSummary
+    importSummary,
+    faturamentoHistory
   );
 }

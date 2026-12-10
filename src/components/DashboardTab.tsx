@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import {
   FaturamentoEmpresaMap,
+  FaturamentoPeriodSnapshot,
   FaturamentoRedesMap,
   ParsedFaturamentoWorkbook,
   Promotor,
@@ -50,7 +51,7 @@ interface DashboardTabProps {
   isDark: boolean;
   faturamentoEmpresa: FaturamentoEmpresaMap;
   faturamentoRedes: FaturamentoRedesMap;
-  faturamentoPeriods: Record<string, { label: string }>;
+  faturamentoPeriods: Record<string, FaturamentoPeriodSnapshot>;
   selectedFaturamentoPeriod: string;
   onSelectFaturamentoPeriod: (period: string) => void;
   onUpdateFaturamentoEmpresa: (empresa: string, valor: number) => void;
@@ -559,6 +560,43 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             </p>
           </div>
         </div>
+
+        {/* Histórico de Meses Anteriores (1 clique para alternar mês) */}
+        {Object.keys(faturamentoPeriods).length > 1 && (
+          <div className="pt-2.5 border-t border-slate-100">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">
+              Meses importados do Volume de Vendas (clique para consultar qualquer mês anterior):
+            </p>
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {Object.entries(faturamentoPeriods).map(([key, snap]) => {
+                const isSelected = key === selectedFaturamentoPeriod;
+                const empSum =
+                  selectedEmpresa !== 'TODAS'
+                    ? snap.faturamentoEmpresa[selectedEmpresa] || 0
+                    : sumMoney(Object.values(snap.faturamentoEmpresa));
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => onSelectFaturamentoPeriod(key)}
+                    className={`shrink-0 rounded-lg border px-3 py-1.5 text-left transition-all cursor-pointer ${
+                      isSelected
+                        ? 'border-emerald-500 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-500/30'
+                        : 'border-slate-200 bg-slate-50/70 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <p className="text-[10px] font-bold uppercase tracking-wider opacity-75">
+                      {snap.label}
+                    </p>
+                    <p className="text-xs font-bold tabular-nums">
+                      {formatBRL(empSum)}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* KPI Cards */}

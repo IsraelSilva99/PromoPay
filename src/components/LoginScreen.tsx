@@ -59,7 +59,7 @@ export const LoginScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col justify-between p-4">
+    <div className="min-h-screen bg-slate-50 flex flex-col justify-between p-4">
       <div />
 
       {/* Centered Login Card */}

@@ -64,6 +64,12 @@ export interface FaturamentoPeriodSnapshot {
   faturamentoRedes: FaturamentoRedesMap;
 }
 
+export interface FaturamentoHistoryState {
+  selectedPeriod: string;
+  fileName?: string;
+  periods: Record<string, FaturamentoPeriodSnapshot>;
+}
+
 export interface ParsedFaturamentoWorkbook {
   fileName: string;
   isVolumeDeVenda: boolean;
