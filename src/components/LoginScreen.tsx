@@ -157,9 +157,7 @@ export const LoginScreen: React.FC = () => {
 
       {/* Footer */}
       <footer className="py-3 text-center text-xs text-slate-500 dark:text-slate-400">
-        <p className="font-medium text-slate-600 dark:text-slate-300">
-          Feito com <span className="text-rose-500">❤</span> para Angela
-        </p>
+        <p>PromoPay — Gestão & Pagamento de Promotores</p>
       </footer>
     </div>
   );

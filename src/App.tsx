@@ -1142,13 +1142,8 @@ export function App() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-3.5 text-center text-xs text-slate-500 dark:text-slate-400 space-y-1 transition-colors">
-        <p>
-          PromoPay — Gestão & Pagamento de Promotores (Bicos) · Dados sincronizados na nuvem via Supabase
-        </p>
-        <p className="font-medium text-slate-600 dark:text-slate-300">
-          Feito com <span className="text-rose-500">❤</span> para Angela
-        </p>
+      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-3.5 text-center text-xs text-slate-500 dark:text-slate-400 transition-colors">
+        <p>PromoPay — Gestão & Pagamento de Promotores</p>
       </footer>
 
       {/* Modals */}
