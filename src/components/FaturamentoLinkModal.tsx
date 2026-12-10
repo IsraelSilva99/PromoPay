@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Building2, Check, DollarSign, Link2, Search, Store, X } from 'lucide-react';
 import { FaturamentoRedesMap } from '../types';
-import { formatBRL, normalizeText, parseMoneyValue } from '../utils/format';
+import { formatBRL, normalizeText, parseMoneyValue, sumMoney } from '../utils/format';
 
 export interface FaturamentoLinkTarget {
   key: string; // normalized rede key or "rede::loja"
@@ -46,7 +46,7 @@ export const FaturamentoLinkModal: React.FC<FaturamentoLinkModalProps> = ({
     );
   }, [target]);
 
-  const options = useMemo(() => {
+  const allMatchingOptions = useMemo(() => {
     if (!target) return [];
     const q = normalizeText(search);
     const items: { key: string; name: string; sub?: string; value: number }[] = [];
@@ -79,8 +79,18 @@ export const FaturamentoLinkModal: React.FC<FaturamentoLinkModalProps> = ({
       }
     }
 
-    return items.sort((a, b) => b.value - a.value).slice(0, 60);
+    return items.sort((a, b) => b.value - a.value);
   }, [target, faturamentoRedes, search, scope]);
+
+  const options = useMemo(
+    () => allMatchingOptions.slice(0, 60),
+    [allMatchingOptions]
+  );
+
+  const sumMatchingValue = useMemo(
+    () => sumMoney(allMatchingOptions.map((o) => o.value)),
+    [allMatchingOptions]
+  );
 
   if (!target) return null;
 
@@ -167,6 +177,25 @@ export const FaturamentoLinkModal: React.FC<FaturamentoLinkModalProps> = ({
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-9 pr-3 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
             </div>
+
+            {/* Quick button to link the SUM of all matching rows (e.g. all Cencosud Brasil Atacado stores) */}
+            {search.trim().length >= 2 && allMatchingOptions.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSaveValue(target.key, sumMatchingValue);
+                  onClose();
+                }}
+                className="w-full flex items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-3.5 py-2.5 text-left transition-colors cursor-pointer"
+              >
+                <span className="text-xs font-bold text-emerald-900">
+                  Vincular soma de todos os {allMatchingOptions.length} resultados de &quot;{search.trim()}&quot;
+                </span>
+                <span className="text-xs font-bold text-emerald-700 tabular-nums shrink-0">
+                  {formatBRL(sumMatchingValue)}
+                </span>
+              </button>
+            )}
 
             {/* Results List */}
             <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800/80">

@@ -174,12 +174,12 @@ function levenshtein(a: string, b: string): number {
 }
 
 const REDE_DOMAIN_ALIASES: Record<string, string[]> = {
-  acda: ['araujo ataca', 'aramix', 'arasuper', 'acda'],
+  acda: ['araujo ataca', 'araujo', 'aramix', 'arasuper', 'acda'],
   zaragoza: ['spani', 'zaragoza'],
   sendas: ['assai', 'sendas'],
   stock: ['stok', 'stock', 'stok center', 'stock center'],
-  prezunic: ['cencosud', 'prezunic'],
-  giga: ['giga', 'giga atacado'],
+  prezunic: ['prezunic', 'cencosud brasil comercial', 'cencosud'],
+  giga: ['giga', 'giga atacado', 'cencosud brasil atacado', 'cencosud'],
   poupaki: ['poupaqui', 'poupa aqui', 'poupaki'],
   cholocandia: ['chocolandia'],
   chocolandia: ['chocolandia'],
@@ -222,25 +222,41 @@ export function findFaturamentoForRede(
     }
   }
 
-  // 3. Domain aliases (e.g., "ACDA" -> sum("Aramix" + "Arasuper"), "Zaragoza" -> "Spani")
+  // 3. Domain aliases (checks specific aliases in order on Matriz keys first, then Cliente/Razão Social)
   const aliases = REDE_DOMAIN_ALIASES[compact] || REDE_DOMAIN_ALIASES[norm];
   if (aliases) {
-    const matchedKeys = new Set<string>();
+    // 3a. Try matching Matriz keys (redeKeys) — check specific aliases first
     for (const alias of aliases) {
       const aliasCompact = alias.replace(/\s+/g, '');
-      for (const k of redeKeys) {
-        if (
+      const matchedMatriz = redeKeys.filter(
+        (k) =>
           k === alias ||
           k.replace(/\s+/g, '') === aliasCompact ||
           k.includes(alias) ||
-          alias.includes(k)
-        ) {
-          matchedKeys.add(k);
-        }
+          (k.length >= 4 && alias.includes(k))
+      );
+      if (matchedMatriz.length > 0) {
+        return sumMoney(matchedMatriz.map((k) => faturamentoRedes[k]));
       }
     }
-    if (matchedKeys.size > 0) {
-      return sumMoney(Array.from(matchedKeys).map((k) => faturamentoRedes[k]));
+
+    // 3b. Try matching Cliente / Razão Social keys ("matriz::cliente") for each alias in priority order
+    const clientKeys = Object.keys(faturamentoRedes).filter(
+      (k) => k.includes('::') && faturamentoRedes[k] > 0
+    );
+    for (const alias of aliases) {
+      const aliasCompact = alias.replace(/\s+/g, '');
+      if (aliasCompact.length < 4) continue;
+      const matchedClients = clientKeys.filter((k) => {
+        const clientPart = k.split('::')[1] || '';
+        return (
+          clientPart.includes(alias) ||
+          clientPart.replace(/\s+/g, '').includes(aliasCompact)
+        );
+      });
+      if (matchedClients.length > 0) {
+        return sumMoney(matchedClients.map((k) => faturamentoRedes[k]));
+      }
     }
   }
 
