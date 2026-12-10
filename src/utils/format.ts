@@ -174,6 +174,7 @@ function levenshtein(a: string, b: string): number {
 }
 
 const REDE_DOMAIN_ALIASES: Record<string, string[]> = {
+  acda: ['aramix', 'arasuper', 'acda'],
   zaragoza: ['spani', 'zaragoza'],
   sendas: ['assai', 'sendas'],
   stock: ['stok', 'stock', 'stok center', 'stock center'],
@@ -218,19 +219,25 @@ export function findFaturamentoForRede(
     }
   }
 
-  // 3. Domain aliases (e.g., "Zaragoza" -> "Spani", "Cholocandia" -> "Chocolandia")
+  // 3. Domain aliases (e.g., "ACDA" -> sum("Aramix" + "Arasuper"), "Zaragoza" -> "Spani")
   const aliases = REDE_DOMAIN_ALIASES[compact] || REDE_DOMAIN_ALIASES[norm];
   if (aliases) {
+    const matchedKeys = new Set<string>();
     for (const alias of aliases) {
       const aliasCompact = alias.replace(/\s+/g, '');
-      const match = redeKeys.find(
-        (k) =>
+      for (const k of redeKeys) {
+        if (
           k === alias ||
           k.replace(/\s+/g, '') === aliasCompact ||
           k.includes(alias) ||
           alias.includes(k)
-      );
-      if (match) return faturamentoRedes[match];
+        ) {
+          matchedKeys.add(k);
+        }
+      }
+    }
+    if (matchedKeys.size > 0) {
+      return sumMoney(Array.from(matchedKeys).map((k) => faturamentoRedes[k]));
     }
   }
 
