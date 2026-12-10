@@ -18,7 +18,6 @@ interface TransferenciasTabProps {
 
 function getMissingBankFields(p: Promotor): string[] {
   const missing: string[] = [];
-  if (!p.cpf?.trim()) missing.push('CPF');
   if (!p.banco?.trim()) missing.push('Banco');
   if (p.tipoConta !== 'PIX' && !p.agencia?.trim()) missing.push('Agência');
   if (!p.conta?.trim()) missing.push('Conta');
@@ -133,7 +132,7 @@ export const TransferenciasTab: React.FC<TransferenciasTabProps> = ({
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>
-              <strong>Auditoria Bancária:</strong> {incompleteCount} promotor(es) nesta lista estão com dados bancários incompletos (CPF, Banco, Agência ou Conta).
+              <strong>Auditoria Bancária:</strong> {incompleteCount} promotor(es) nesta lista estão com dados bancários incompletos (Banco, Agência ou Conta).
             </span>
           </div>
           <button

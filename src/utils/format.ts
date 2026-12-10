@@ -86,6 +86,7 @@ export function normalizeText(text: unknown): string {
 
 /**
  * Matches a promoter's `vendedor` field against a registered `RepresentanteBank`.
+ * Includes automatic domain alias: "Gilter" <-> "JB Intermediações".
  */
 export function findMatchingRepresentante(
   vendedor: string,
@@ -94,13 +95,27 @@ export function findMatchingRepresentante(
   const normVendedor = normalizeText(vendedor);
   if (!normVendedor) return undefined;
 
+  // Built-in domain mapping: Gilter <-> JB Intermediações
+  if (normVendedor.includes('gilter')) {
+    const jbRep = representantes.find((rep) => {
+      const nr = normalizeText(rep.nome);
+      return (
+        nr.includes('jb intermediac') ||
+        nr.includes('jb servic') ||
+        nr.includes('gilter') ||
+        rep.apelidos?.some((a) => normalizeText(a).includes('gilter'))
+      );
+    });
+    if (jbRep) return jbRep;
+  }
+
   // 1. Exact match on nome or apelidos
   for (const rep of representantes) {
     if (normalizeText(rep.nome) === normVendedor) return rep;
     if (rep.apelidos?.some((a) => normalizeText(a) === normVendedor)) return rep;
   }
 
-  // 2. Token / substring match (e.g., "Gilter" matches "JB Serviços / Gilter")
+  // 2. Token / substring match (e.g., "Eugenio" matches "Beatriz / Eugenio")
   const vendedorTokens = normVendedor
     .split(/[\s/\-,]+/)
     .filter((t) => t.length >= 3);
@@ -123,6 +138,16 @@ export function findMatchingRepresentante(
   }
 
   return undefined;
+}
+
+/**
+ * Formats a percentage with 2 decimal places when < 10% (useful for revenue share like 0,45%)
+ * or 1 decimal place otherwise.
+ */
+export function formatSharePercent(value: number): string {
+  const safe = Number.isFinite(value) ? value : 0;
+  if (safe === 0) return '0,00%';
+  return `${safe.toFixed(2).replace('.', ',')}%`;
 }
 
 /**

@@ -1,5 +1,6 @@
 import type * as XLSXTypes from 'xlsx';
 import {
+  FaturamentoRedesMap,
   ImportSummary,
   PagadorType,
   Promotor,
@@ -148,6 +149,13 @@ function parseRepresentantesSheet(
     if (apelidoExtra && !apelidos.includes(apelidoExtra)) {
       apelidos.push(apelidoExtra);
     }
+    // Automatic domain alias: JB Intermediações -> Gilter
+    if (
+      (normNome.includes('jb intermediac') || normNome.includes('jb servic')) &&
+      !apelidos.some((a) => normalizeText(a) === 'gilter')
+    ) {
+      apelidos.push('Gilter');
+    }
 
     result.push({
       id: generateId('rep'),
@@ -211,10 +219,120 @@ function parseTransferenciasNames(
   return names;
 }
 
+function parseFaturamentoRedesSheet(
+  XLSX: typeof XLSXTypes,
+  sheet: XLSXTypes.WorkSheet
+): FaturamentoRedesMap {
+  const result: FaturamentoRedesMap = {};
+  const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    header: 1,
+    defval: '',
+    raw: true,
+  });
+
+  if (rows.length === 0) return result;
+
+  // Locate header row within first 10 rows
+  let headerRowIdx = 0;
+  for (let i = 0; i < Math.min(rows.length, 10); i++) {
+    const rowNorm = (rows[i] || []).map((c) => normalizeText(c));
+    const hasEntity = rowNorm.some(
+      (c) =>
+        c.includes('rede') ||
+        c.includes('loja') ||
+        c.includes('agencia') ||
+        c.includes('cliente') ||
+        c.includes('bandeira')
+    );
+    const hasVal = rowNorm.some(
+      (c) =>
+        c.includes('faturamento') ||
+        c.includes('venda') ||
+        c.includes('receita') ||
+        c.includes('valor')
+    );
+    if (hasEntity && hasVal) {
+      headerRowIdx = i;
+      break;
+    }
+  }
+
+  const headers = (rows[headerRowIdx] || []).map((c) => String(c ?? ''));
+  const idxRede = findColumnIndex(headers, [
+    'rede',
+    'bandeira',
+    'agencia',
+    'cliente',
+    'nome',
+  ]);
+  const idxLoja = findColumnIndex(headers, ['loja', 'filial', 'pdv', 'unidade']);
+  const idxFat = findColumnIndex(headers, [
+    'faturamento',
+    'faturamento mensal',
+    'faturamento rede',
+    'receita',
+    'vendas',
+    'valor',
+  ]);
+
+  const effectiveEntityIdx = idxRede !== -1 ? idxRede : 0;
+  const effectiveFatIdx = idxFat !== -1 ? idxFat : idxLoja !== -1 ? 2 : 1;
+
+  for (let i = headerRowIdx + 1; i < rows.length; i++) {
+    const row = rows[i] || [];
+    const redeRaw = getCellStr(row, effectiveEntityIdx);
+    const lojaRaw = idxLoja !== -1 && idxLoja !== effectiveEntityIdx ? getCellStr(row, idxLoja) : '';
+    const normRede = normalizeText(redeRaw);
+
+    if (!normRede || normRede.startsWith('total') || normRede.startsWith('subtotal')) {
+      continue;
+    }
+
+    const val = parseMoneyValue(row[effectiveFatIdx]);
+    if (val <= 0) continue;
+
+    if (lojaRaw) {
+      const normLoja = normalizeText(lojaRaw);
+      const lojaKey = `${normRede}::${normLoja}`;
+      result[lojaKey] = val;
+      // Also accumulate into the rede total if not explicitly set
+      result[normRede] = (result[normRede] || 0) + val;
+    } else {
+      result[normRede] = val;
+    }
+  }
+
+  return result;
+}
+
 export interface ParseExcelResult {
   promotores: Promotor[];
   representantes: RepresentanteBank[];
+  faturamentoRedes: FaturamentoRedesMap;
   summary: ImportSummary;
+}
+
+export async function parseFaturamentoRedesFile(
+  file: File
+): Promise<{ faturamentoRedes: FaturamentoRedesMap; count: number }> {
+  const XLSX = await import('xlsx');
+  const buffer = await file.arrayBuffer();
+  const workbook = XLSX.read(buffer, { type: 'array' });
+  const targetSheetName =
+    findSheetByKeywords(workbook.SheetNames, [
+      'Faturamento',
+      'Faturamento_Redes',
+      'Faturamento Redes',
+      'Redes',
+      'Agencias',
+    ]) || workbook.SheetNames[0];
+
+  const faturamentoRedes = parseFaturamentoRedesSheet(
+    XLSX,
+    workbook.Sheets[targetSheetName]
+  );
+  const count = Object.keys(faturamentoRedes).filter((k) => !k.includes('::')).length;
+  return { faturamentoRedes, count };
 }
 
 export async function parseExcelFile(file: File): Promise<ParseExcelResult> {
@@ -240,6 +358,12 @@ export async function parseExcelFile(file: File): Promise<ParseExcelResult> {
     'Representante',
     'Representantes',
   ]);
+  const faturamentoSheetName = findSheetByKeywords(sheetNames, [
+    'Faturamento_Redes',
+    'Faturamento Redes',
+    'Faturamento (Redes)',
+    'Faturamento',
+  ]);
 
   if (!transferenciasSheetName) {
     warnings.push(
@@ -256,6 +380,11 @@ export async function parseExcelFile(file: File): Promise<ParseExcelResult> {
   const representantes: RepresentanteBank[] = representantesSheetName
     ? parseRepresentantesSheet(XLSX, workbook.Sheets[representantesSheetName])
     : [];
+
+  // 2b. Parse optional Faturamento Redes sheet
+  const faturamentoRedes: FaturamentoRedesMap = faturamentoSheetName
+    ? parseFaturamentoRedesSheet(XLSX, workbook.Sheets[faturamentoSheetName])
+    : {};
 
   // 3. Parse Transferências names for cross-referencing
   const transferenciasNames = transferenciasSheetName
@@ -473,6 +602,7 @@ export async function parseExcelFile(file: File): Promise<ParseExcelResult> {
   return {
     promotores,
     representantes,
+    faturamentoRedes,
     summary: {
       fileName: file.name,
       importedAt: new Date().toISOString(),
@@ -484,6 +614,9 @@ export async function parseExcelFile(file: File): Promise<ParseExcelResult> {
       inferredEmpresaCount,
       inferredRepresentanteCount,
       unclassifiedCount,
+      faturamentoRedesCount: Object.keys(faturamentoRedes).filter(
+        (k) => !k.includes('::')
+      ).length,
       warnings,
     },
   };

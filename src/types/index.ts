@@ -36,8 +36,8 @@ export interface Promotor {
 
 export interface RepresentanteBank {
   id: string;
-  nome: string; // e.g., 'JB Serviços / Gilter', 'Beatriz / Eugenio', 'Luzia', 'Hudson', 'Fernando Arantes'
-  apelidos?: string[]; // Additional match keywords for vendedor column
+  nome: string; // e.g., 'JB Intermediações', 'Beatriz / Eugenio', 'Luzia', 'Hudson', 'Fernando Arantes'
+  apelidos?: string[]; // Additional match keywords for vendedor column (e.g., ['Gilter'])
   documento: string; // CPF ou CNPJ
   banco: string;
   agencia: string;
@@ -46,6 +46,16 @@ export interface RepresentanteBank {
   pix?: string;
   observacao?: string;
 }
+
+/**
+ * Monthly revenue by company (e.g., { 'Silvianópolis Filial': 500000, 'PHILAR': 350000 })
+ */
+export type FaturamentoEmpresaMap = Record<string, number>;
+
+/**
+ * Monthly revenue by Rede or Loja (keyed by normalized Rede or "rede::loja")
+ */
+export type FaturamentoRedesMap = Record<string, number>;
 
 export interface ImportSummary {
   fileName: string;
@@ -58,6 +68,7 @@ export interface ImportSummary {
   inferredEmpresaCount: number;
   inferredRepresentanteCount: number;
   unclassifiedCount: number;
+  faturamentoRedesCount?: number;
   warnings: string[];
 }
 

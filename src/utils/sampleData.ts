@@ -1,10 +1,29 @@
-import { Promotor, RepresentanteBank } from '../types';
+import {
+  FaturamentoEmpresaMap,
+  FaturamentoRedesMap,
+  Promotor,
+  RepresentanteBank,
+} from '../types';
+
+export const SAMPLE_FATURAMENTO_EMPRESA: FaturamentoEmpresaMap = {
+  'Silvianópolis Filial': 420000,
+  PHILAR: 280000,
+};
+
+export const SAMPLE_FATURAMENTO_REDES: FaturamentoRedesMap = {
+  atacadao: 245000,
+  assai: 185000,
+  giga: 92000,
+  muffato: 88000,
+  fort: 54000,
+  rossi: 36000,
+};
 
 export const SAMPLE_REPRESENTANTES: RepresentanteBank[] = [
   {
     id: 'rep_1',
-    nome: 'JB Serviços / Gilter',
-    apelidos: ['Gilter', 'JB Servicos', 'JB Serviços'],
+    nome: 'JB Intermediações',
+    apelidos: ['Gilter', 'JB Intermediações', 'JB Intermediacoes', 'JB Serviços'],
     documento: '28.419.302/0001-44',
     banco: '341 - Itaú Unibanco',
     agencia: '0412',
@@ -114,7 +133,7 @@ export const SAMPLE_PROMOTORES: Promotor[] = [
     agencia: '2190',
     tipoConta: 'C/P',
     conta: '1004821-2',
-    vendedor: 'JB Serviços / Gilter',
+    vendedor: 'Gilter',
     empresa: 'Silvianópolis Filial',
     telefone: '(11) 99104-5521',
     loja: 'Atacadão Guarulhos',
@@ -131,7 +150,7 @@ export const SAMPLE_PROMOTORES: Promotor[] = [
     agencia: '1422',
     tipoConta: 'C/P',
     conta: '00049102-8',
-    vendedor: 'JB Serviços / Gilter',
+    vendedor: 'Gilter',
     empresa: 'PHILAR',
     telefone: '(11) 96331-2090',
     loja: 'Giga Limão',
@@ -284,7 +303,7 @@ export const SAMPLE_PROMOTORES: Promotor[] = [
     agencia: '1102',
     tipoConta: 'C/C',
     conta: '0041928-0',
-    vendedor: 'JB Serviços / Gilter',
+    vendedor: 'Gilter',
     empresa: 'Silvianópolis Filial',
     telefone: '(11) 98201-4470',
     loja: 'Atacadão Interlagos',

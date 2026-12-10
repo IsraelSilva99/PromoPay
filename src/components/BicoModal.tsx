@@ -287,13 +287,13 @@ export const BicoModal: React.FC<BicoModalProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  CPF / CNPJ
+                  CPF / CNPJ <span className="font-normal text-slate-400">(Opcional)</span>
                 </label>
                 <input
                   type="text"
                   value={cpf}
                   onChange={(e) => setCpf(e.target.value)}
-                  placeholder="000.000.000-00"
+                  placeholder="000.000.000-00 (opcional)"
                   className={inputClass}
                 />
               </div>

@@ -470,6 +470,27 @@ export const RepresentantesTab: React.FC<RepresentantesTabProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Vendedores / Apelidos Vinculados (separados por vírgula)
+                </label>
+                <input
+                  type="text"
+                  value={(editingBank.apelidos || []).join(', ')}
+                  onChange={(e) =>
+                    setEditingBank({
+                      ...editingBank,
+                      apelidos: e.target.value
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                  placeholder="Ex: Gilter, JB Intermediações"
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Chave PIX (Opcional)
                 </label>
                 <input

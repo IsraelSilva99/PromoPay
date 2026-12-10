@@ -18,13 +18,20 @@ import {
   X,
 } from 'lucide-react';
 import {
+  FaturamentoEmpresaMap,
+  FaturamentoRedesMap,
   ImportSummary,
   Promotor,
   RepresentanteBank,
   TabId,
 } from './types';
 import { calculateConciliation } from './utils/format';
-import { SAMPLE_PROMOTORES, SAMPLE_REPRESENTANTES } from './utils/sampleData';
+import {
+  SAMPLE_FATURAMENTO_EMPRESA,
+  SAMPLE_FATURAMENTO_REDES,
+  SAMPLE_PROMOTORES,
+  SAMPLE_REPRESENTANTES,
+} from './utils/sampleData';
 import { exportFinancialReport } from './utils/excelExporter';
 import { ConciliationBar } from './components/ConciliationBar';
 import { DashboardTab } from './components/DashboardTab';
@@ -41,6 +48,8 @@ import { HistoryModal } from './components/HistoryModal';
 const STORAGE_KEYS = {
   PROMOTORES: 'bicos_app_promotores_v1',
   REPRESENTANTES: 'bicos_app_representantes_v1',
+  FATURAMENTO_EMPRESA: 'bicos_app_fat_empresa_v1',
+  FATURAMENTO_REDES: 'bicos_app_fat_redes_v1',
   SUMMARY: 'bicos_app_import_summary_v1',
   IS_SAMPLE: 'bicos_app_is_sample_v1',
   THEME: 'promopay_theme_v1',
@@ -86,6 +95,20 @@ export function App() {
       SAMPLE_REPRESENTANTES
     )
   );
+  const [faturamentoEmpresa, setFaturamentoEmpresa] =
+    useState<FaturamentoEmpresaMap>(() =>
+      loadFromStorage<FaturamentoEmpresaMap>(
+        STORAGE_KEYS.FATURAMENTO_EMPRESA,
+        SAMPLE_FATURAMENTO_EMPRESA
+      )
+    );
+  const [faturamentoRedes, setFaturamentoRedes] = useState<FaturamentoRedesMap>(
+    () =>
+      loadFromStorage<FaturamentoRedesMap>(
+        STORAGE_KEYS.FATURAMENTO_REDES,
+        SAMPLE_FATURAMENTO_REDES
+      )
+  );
   const [importSummary, setImportSummary] = useState<ImportSummary | null>(() =>
     loadFromStorage<ImportSummary | null>(STORAGE_KEYS.SUMMARY, null)
   );
@@ -101,6 +124,9 @@ export function App() {
   const [isBicoModalOpen, setIsBicoModalOpen] = useState(false);
   const [editingPromotor, setEditingPromotor] = useState<Promotor | null>(null);
   const [cancelingPromotor, setCancelingPromotor] = useState<Promotor | null>(
+    null
+  );
+  const [deletingPromotor, setDeletingPromotor] = useState<Promotor | null>(
     null
   );
   const [reactivatingPromotor, setReactivatingPromotor] =
@@ -153,6 +179,28 @@ export function App() {
       // ignore
     }
   }, [representantes]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEYS.FATURAMENTO_EMPRESA,
+        JSON.stringify(faturamentoEmpresa)
+      );
+    } catch {
+      // ignore
+    }
+  }, [faturamentoEmpresa]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEYS.FATURAMENTO_REDES,
+        JSON.stringify(faturamentoRedes)
+      );
+    } catch {
+      // ignore
+    }
+  }, [faturamentoRedes]);
 
   useEffect(() => {
     try {
@@ -275,13 +323,29 @@ export function App() {
     );
   };
 
+  const handleConfirmDelete = () => {
+    if (!deletingPromotor) return;
+    const removedName = deletingPromotor.nome;
+    setPromotores((prev) => prev.filter((p) => p.id !== deletingPromotor.id));
+    setDeletingPromotor(null);
+    showToast(
+      'Bico excluído',
+      'warning',
+      `"${removedName}" foi removido definitivamente da base.`
+    );
+  };
+
   const handleImportSuccess = (
     newPromotores: Promotor[],
     newReps: RepresentanteBank[],
+    newFatRedes: FaturamentoRedesMap,
     summary: ImportSummary
   ) => {
     setPromotores(newPromotores);
     setRepresentantes(newReps);
+    if (Object.keys(newFatRedes).length > 0) {
+      setFaturamentoRedes((prev) => ({ ...prev, ...newFatRedes }));
+    }
     setImportSummary(summary);
     setIsSampleData(false);
     setActiveTab('dashboard');
@@ -295,6 +359,8 @@ export function App() {
   const handleLoadSampleData = () => {
     setPromotores(SAMPLE_PROMOTORES);
     setRepresentantes(SAMPLE_REPRESENTANTES);
+    setFaturamentoEmpresa(SAMPLE_FATURAMENTO_EMPRESA);
+    setFaturamentoRedes(SAMPLE_FATURAMENTO_REDES);
     setImportSummary(null);
     setIsSampleData(true);
     setActiveTab('dashboard');
@@ -302,6 +368,35 @@ export function App() {
       'Dados de exemplo carregados',
       'info',
       'Base demonstrativa restaurada com sucesso.'
+    );
+  };
+
+  const handleUpdateFaturamentoEmpresa = (empresa: string, valor: number) => {
+    setFaturamentoEmpresa((prev) => ({ ...prev, [empresa]: valor }));
+  };
+
+  const handleUpdateFaturamentoRede = (key: string, valor: number) => {
+    setFaturamentoRedes((prev) => ({ ...prev, [key]: valor }));
+  };
+
+  const handleImportFaturamentoRedes = (
+    map: FaturamentoRedesMap,
+    count: number,
+    fileName: string
+  ) => {
+    if (Object.keys(map).length === 0) {
+      showToast(
+        'Nenhum faturamento encontrado',
+        'warning',
+        `Verifique se "${fileName}" possui colunas REDE (ou LOJA) e FATURAMENTO.`
+      );
+      return;
+    }
+    setFaturamentoRedes((prev) => ({ ...prev, ...map }));
+    showToast(
+      'Faturamento das redes importado',
+      'success',
+      `${count} rede(s) atualizada(s) a partir de "${fileName}".`
     );
   };
 
@@ -319,7 +414,12 @@ export function App() {
   };
 
   const handleExport = async () => {
-    await exportFinancialReport(promotores, representantes);
+    await exportFinancialReport(
+      promotores,
+      representantes,
+      faturamentoEmpresa,
+      faturamentoRedes
+    );
     showToast(
       'Relatório financeiro exportado',
       'success',
@@ -552,7 +652,15 @@ export function App() {
         )}
 
         {activeTab === 'dashboard' && (
-          <DashboardTab promotores={promotores} isDark={isDark} />
+          <DashboardTab
+            promotores={promotores}
+            isDark={isDark}
+            faturamentoEmpresa={faturamentoEmpresa}
+            faturamentoRedes={faturamentoRedes}
+            onUpdateFaturamentoEmpresa={handleUpdateFaturamentoEmpresa}
+            onUpdateFaturamentoRede={handleUpdateFaturamentoRede}
+            onImportFaturamentoRedes={handleImportFaturamentoRedes}
+          />
         )}
 
         {activeTab === 'promotores' && (
@@ -564,6 +672,7 @@ export function App() {
               setIsBicoModalOpen(true);
             }}
             onCancelRequest={(p) => setCancelingPromotor(p)}
+            onDeleteRequest={(p) => setDeletingPromotor(p)}
             onViewHistory={(p) => setHistoryPromotor(p)}
             onNewBico={() => {
               setEditingPromotor(null);
@@ -594,6 +703,7 @@ export function App() {
           <CanceladosTab
             promotores={promotores}
             onReactivateRequest={(p) => setReactivatingPromotor(p)}
+            onDeleteRequest={(p) => setDeletingPromotor(p)}
           />
         )}
       </main>
@@ -643,6 +753,21 @@ export function App() {
         onClose={() => setIsImportModalOpen(false)}
         onImportSuccess={handleImportSuccess}
         onLoadSampleData={handleLoadSampleData}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(deletingPromotor)}
+        title="Excluir bico definitivamente?"
+        description={
+          deletingPromotor
+            ? `Tem certeza que deseja excluir "${deletingPromotor.nome}" (${deletingPromotor.rede || 'Sem Rede'})? Esta ação remove o registro permanentemente da base e recalcula os totais. Para manter no histórico, use a opção Cancelar.`
+            : ''
+        }
+        confirmLabel="Sim, excluir bico"
+        cancelLabel="Voltar"
+        variant="danger"
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeletingPromotor(null)}
       />
 
       <ConfirmModal

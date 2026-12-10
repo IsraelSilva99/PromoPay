@@ -7,7 +7,12 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { ImportSummary, Promotor, RepresentanteBank } from '../types';
+import {
+  FaturamentoRedesMap,
+  ImportSummary,
+  Promotor,
+  RepresentanteBank,
+} from '../types';
 import { parseExcelFile } from '../utils/excelParser';
 import { downloadSampleTemplate } from '../utils/excelExporter';
 
@@ -17,6 +22,7 @@ interface ImportModalProps {
   onImportSuccess: (
     promotores: Promotor[],
     representantes: RepresentanteBank[],
+    faturamentoRedes: FaturamentoRedesMap,
     summary: ImportSummary
   ) => void;
   onLoadSampleData: () => void;
@@ -52,7 +58,12 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         setLoading(false);
         return;
       }
-      onImportSuccess(result.promotores, result.representantes, result.summary);
+      onImportSuccess(
+        result.promotores,
+        result.representantes,
+        result.faturamentoRedes,
+        result.summary
+      );
       onClose();
     } catch (err) {
       console.error(err);

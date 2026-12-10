@@ -1,13 +1,24 @@
 import type * as XLSXTypes from 'xlsx';
-import { Promotor, RepresentanteBank } from '../types';
+import {
+  FaturamentoEmpresaMap,
+  FaturamentoRedesMap,
+  Promotor,
+  RepresentanteBank,
+} from '../types';
 import {
   calculateConciliation,
   findMatchingRepresentante,
   formatBRL,
   formatDateBR,
+  formatSharePercent,
+  normalizeText,
   sumMoney,
 } from './format';
-import { SAMPLE_PROMOTORES, SAMPLE_REPRESENTANTES } from './sampleData';
+import {
+  SAMPLE_FATURAMENTO_REDES,
+  SAMPLE_PROMOTORES,
+  SAMPLE_REPRESENTANTES,
+} from './sampleData';
 
 function autoFitColumns(rows: unknown[][]): { wch: number }[] {
   const colWidths: number[] = [];
@@ -47,7 +58,9 @@ function applyCurrencyFormat(
  */
 export async function exportFinancialReport(
   promotores: Promotor[],
-  representantes: RepresentanteBank[]
+  representantes: RepresentanteBank[],
+  faturamentoEmpresa: FaturamentoEmpresaMap = {},
+  faturamentoRedes: FaturamentoRedesMap = {}
 ): Promise<void> {
   const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
@@ -134,8 +147,65 @@ export async function exportFinancialReport(
   }
   const empresaEndRow = resumoRows.length - 1;
 
+  const totalNossoFaturamento = sumMoney(Object.values(faturamentoEmpresa));
+  const pctTotalNossoFat =
+    totalNossoFaturamento > 0
+      ? (metrics.totalBaseAtiva / totalNossoFaturamento) * 100
+      : 0;
+
   resumoRows.push([]);
-  resumoRows.push(['3. AUDITORIA DA BASE', 'QUANTIDADE']);
+  resumoRows.push([
+    '3. INDICADORES SOBRE FATURAMENTO',
+    'FATURAMENTO (R$)',
+    'GASTO BICOS (R$)',
+    '% S/ FATURAMENTO',
+  ]);
+  const fatSummaryRow = resumoRows.length;
+  resumoRows.push([
+    'Nosso Faturamento Total (Manual)',
+    totalNossoFaturamento,
+    metrics.totalBaseAtiva,
+    totalNossoFaturamento > 0 ? formatSharePercent(pctTotalNossoFat) : '—',
+  ]);
+
+  // Rede breakdown with % s/ Fat. Rede & % s/ Nosso Fat.
+  const redeMap = new Map<string, { qtd: number; total: number }>();
+  for (const p of ativos) {
+    const r = p.rede || 'Sem Rede';
+    const curr = redeMap.get(r) || { qtd: 0, total: 0 };
+    curr.qtd += 1;
+    curr.total = sumMoney([curr.total, p.pagamento]);
+    redeMap.set(r, curr);
+  }
+  resumoRows.push([]);
+  resumoRows.push([
+    '4. ANÁLISE POR REDE',
+    'QTD. BICOS',
+    'GASTO BICOS (R$)',
+    'FATURAMENTO REDE (R$)',
+    '% S/ FAT. REDE',
+    '% S/ NOSSO FAT.',
+  ]);
+  const redeStartRow = resumoRows.length;
+  for (const [rede, info] of Array.from(redeMap.entries()).sort(
+    (a, b) => b[1].total - a[1].total
+  )) {
+    const fatRede = faturamentoRedes[normalizeText(rede)] || 0;
+    resumoRows.push([
+      rede,
+      info.qtd,
+      info.total,
+      fatRede,
+      fatRede > 0 ? formatSharePercent((info.total / fatRede) * 100) : '—',
+      totalNossoFaturamento > 0
+        ? formatSharePercent((info.total / totalNossoFaturamento) * 100)
+        : '—',
+    ]);
+  }
+  const redeEndRow = resumoRows.length - 1;
+
+  resumoRows.push([]);
+  resumoRows.push(['5. AUDITORIA DA BASE', 'QUANTIDADE']);
   resumoRows.push(['Promotores Ativos', ativos.length]);
   resumoRows.push(['Promotores Cancelados', cancelados.length]);
   resumoRows.push(['Total de Registros na Base', promotores.length]);
@@ -144,6 +214,10 @@ export async function exportFinancialReport(
   wsResumo['!cols'] = autoFitColumns(resumoRows);
   applyCurrencyFormat(XLSX, wsResumo, [2], 5, 8);
   applyCurrencyFormat(XLSX, wsResumo, [2], empresaStartRow, empresaEndRow);
+  applyCurrencyFormat(XLSX, wsResumo, [1, 2], fatSummaryRow, fatSummaryRow);
+  if (redeEndRow >= redeStartRow) {
+    applyCurrencyFormat(XLSX, wsResumo, [2, 3], redeStartRow, redeEndRow);
+  }
   XLSX.utils.book_append_sheet(wb, wsResumo, 'Resumo_Conciliacao');
 
   // =========================================================================
@@ -465,6 +539,19 @@ export async function downloadSampleTemplate(): Promise<void> {
   const wsRep = XLSX.utils.aoa_to_sheet(repRows);
   wsRep['!cols'] = autoFitColumns(repRows);
   XLSX.utils.book_append_sheet(wb, wsRep, 'Dados Bancários (Representante)');
+
+  // Tab 4 (optional): Faturamento_Redes
+  const fatRedesRows: unknown[][] = [
+    ['REDE', 'FATURAMENTO'],
+    ...Object.entries(SAMPLE_FATURAMENTO_REDES).map(([redeKey, val]) => [
+      redeKey.charAt(0).toUpperCase() + redeKey.slice(1),
+      val,
+    ]),
+  ];
+  const wsFat = XLSX.utils.aoa_to_sheet(fatRedesRows);
+  wsFat['!cols'] = autoFitColumns(fatRedesRows);
+  applyCurrencyFormat(XLSX, wsFat, [1], 1, fatRedesRows.length - 1);
+  XLSX.utils.book_append_sheet(wb, wsFat, 'Faturamento_Redes');
 
   XLSX.writeFile(wb, 'Modelo_Planilha_Promotores_Bicos.xlsx');
 }
