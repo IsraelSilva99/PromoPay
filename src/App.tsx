@@ -92,6 +92,16 @@ function loadFromStorage<T>(key: string, fallback: T): T {
   }
 }
 
+function clearSensitiveLocalStorage(): void {
+  try {
+    Object.values(STORAGE_KEYS).forEach((key) => {
+      localStorage.removeItem(key);
+    });
+  } catch {
+    // ignore
+  }
+}
+
 export function App() {
   const isDark = false;
 
@@ -102,32 +112,42 @@ export function App() {
   const [cloudSyncing, setCloudSyncing] = useState<boolean>(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
 
+  // When Supabase is configured, NEVER load or persist sensitive PII/bank data in localStorage
   const [promotores, setPromotores] = useState<Promotor[]>(() =>
-    loadFromStorage<Promotor[]>(STORAGE_KEYS.PROMOTORES, SAMPLE_PROMOTORES)
+    isSupabaseConfigured
+      ? []
+      : loadFromStorage<Promotor[]>(STORAGE_KEYS.PROMOTORES, SAMPLE_PROMOTORES)
   );
   const [representantes, setRepresentantes] = useState<RepresentanteBank[]>(() =>
-    loadFromStorage<RepresentanteBank[]>(
-      STORAGE_KEYS.REPRESENTANTES,
-      SAMPLE_REPRESENTANTES
-    )
+    isSupabaseConfigured
+      ? []
+      : loadFromStorage<RepresentanteBank[]>(
+          STORAGE_KEYS.REPRESENTANTES,
+          SAMPLE_REPRESENTANTES
+        )
   );
   const [faturamentoEmpresa, setFaturamentoEmpresa] =
     useState<FaturamentoEmpresaMap>(() =>
-      loadFromStorage<FaturamentoEmpresaMap>(
-        STORAGE_KEYS.FATURAMENTO_EMPRESA,
-        SAMPLE_FATURAMENTO_EMPRESA
-      )
+      isSupabaseConfigured
+        ? {}
+        : loadFromStorage<FaturamentoEmpresaMap>(
+            STORAGE_KEYS.FATURAMENTO_EMPRESA,
+            SAMPLE_FATURAMENTO_EMPRESA
+          )
     );
   const [faturamentoRedes, setFaturamentoRedes] = useState<FaturamentoRedesMap>(
     () =>
-      loadFromStorage<FaturamentoRedesMap>(
-        STORAGE_KEYS.FATURAMENTO_REDES,
-        SAMPLE_FATURAMENTO_REDES
-      )
+      isSupabaseConfigured
+        ? {}
+        : loadFromStorage<FaturamentoRedesMap>(
+            STORAGE_KEYS.FATURAMENTO_REDES,
+            SAMPLE_FATURAMENTO_REDES
+          )
   );
   const [faturamentoPeriods, setFaturamentoPeriods] = useState<
     Record<string, FaturamentoPeriodSnapshot>
   >(() => {
+    if (isSupabaseConfigured) return {};
     const saved = loadFromStorage<FaturamentoHistoryState | null>(
       STORAGE_KEYS.FATURAMENTO_HISTORY,
       null
@@ -136,6 +156,7 @@ export function App() {
   });
   const [selectedFaturamentoPeriod, setSelectedFaturamentoPeriod] =
     useState<string>(() => {
+      if (isSupabaseConfigured) return '';
       const saved = loadFromStorage<FaturamentoHistoryState | null>(
         STORAGE_KEYS.FATURAMENTO_HISTORY,
         null
@@ -143,10 +164,14 @@ export function App() {
       return saved?.selectedPeriod || '';
     });
   const [importSummary, setImportSummary] = useState<ImportSummary | null>(() =>
-    loadFromStorage<ImportSummary | null>(STORAGE_KEYS.SUMMARY, null)
+    isSupabaseConfigured
+      ? null
+      : loadFromStorage<ImportSummary | null>(STORAGE_KEYS.SUMMARY, null)
   );
   const [isSampleData, setIsSampleData] = useState<boolean>(() =>
-    loadFromStorage<boolean>(STORAGE_KEYS.IS_SAMPLE, true)
+    isSupabaseConfigured
+      ? false
+      : loadFromStorage<boolean>(STORAGE_KEYS.IS_SAMPLE, true)
   );
 
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
@@ -184,9 +209,12 @@ export function App() {
     }, 4200);
   };
 
-  // Ensure light mode is always active
+  // Ensure light mode is always active & purge legacy localStorage PII when using Supabase
   useEffect(() => {
     document.documentElement.classList.remove('dark');
+    if (isSupabaseConfigured) {
+      clearSensitiveLocalStorage();
+    }
   }, []);
 
   // Listen to Supabase Auth session
@@ -266,8 +294,9 @@ export function App() {
     };
   }, [session?.user?.id]);
 
-  // Persist locally as cache
+  // Persist locally ONLY when running offline without Supabase
   useEffect(() => {
+    if (isSupabaseConfigured) return;
     try {
       localStorage.setItem(STORAGE_KEYS.PROMOTORES, JSON.stringify(promotores));
     } catch {
@@ -276,6 +305,7 @@ export function App() {
   }, [promotores]);
 
   useEffect(() => {
+    if (isSupabaseConfigured) return;
     try {
       localStorage.setItem(
         STORAGE_KEYS.REPRESENTANTES,
@@ -287,6 +317,7 @@ export function App() {
   }, [representantes]);
 
   useEffect(() => {
+    if (isSupabaseConfigured) return;
     try {
       localStorage.setItem(
         STORAGE_KEYS.FATURAMENTO_EMPRESA,
@@ -298,6 +329,7 @@ export function App() {
   }, [faturamentoEmpresa]);
 
   useEffect(() => {
+    if (isSupabaseConfigured) return;
     try {
       localStorage.setItem(
         STORAGE_KEYS.FATURAMENTO_REDES,
@@ -309,6 +341,7 @@ export function App() {
   }, [faturamentoRedes]);
 
   useEffect(() => {
+    if (isSupabaseConfigured) return;
     try {
       if (importSummary) {
         localStorage.setItem(
@@ -325,6 +358,7 @@ export function App() {
   }, [importSummary, isSampleData]);
 
   useEffect(() => {
+    if (isSupabaseConfigured) return;
     try {
       if (Object.keys(faturamentoPeriods).length > 0) {
         const history: FaturamentoHistoryState = {
@@ -739,9 +773,19 @@ export function App() {
   };
 
   const handleSignOut = async () => {
+    // Clear sensitive data from memory and browser storage immediately
+    clearSensitiveLocalStorage();
+    setPromotores([]);
+    setRepresentantes([]);
+    setFaturamentoEmpresa({});
+    setFaturamentoRedes({});
+    setFaturamentoPeriods({});
+    setSelectedFaturamentoPeriod('');
+    setImportSummary(null);
+    setIsSampleData(false);
     if (!supabase) return;
     await supabase.auth.signOut();
-    showToast('Sessão encerrada', 'info', 'Você saiu da sua conta.');
+    showToast('Sessão encerrada', 'info', 'Você saiu da sua conta com segurança.');
   };
 
   // Loading auth screen
