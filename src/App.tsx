@@ -25,8 +25,10 @@ import {
 } from 'lucide-react';
 import {
   FaturamentoEmpresaMap,
+  FaturamentoPeriodSnapshot,
   FaturamentoRedesMap,
   ImportSummary,
+  ParsedFaturamentoWorkbook,
   Promotor,
   RepresentanteBank,
   TabId,
@@ -133,6 +135,11 @@ export function App() {
         SAMPLE_FATURAMENTO_REDES
       )
   );
+  const [faturamentoPeriods, setFaturamentoPeriods] = useState<
+    Record<string, FaturamentoPeriodSnapshot>
+  >({});
+  const [selectedFaturamentoPeriod, setSelectedFaturamentoPeriod] =
+    useState<string>('');
   const [importSummary, setImportSummary] = useState<ImportSummary | null>(() =>
     loadFromStorage<ImportSummary | null>(STORAGE_KEYS.SUMMARY, null)
   );
@@ -562,30 +569,70 @@ export function App() {
     }
   };
 
-  const handleImportFaturamentoRedes = (
-    map: FaturamentoRedesMap,
-    count: number,
-    fileName: string
+  const handleImportFaturamentoWorkbook = (
+    parsed: ParsedFaturamentoWorkbook
   ) => {
-    if (Object.keys(map).length === 0) {
+    const periodKey = parsed.defaultPeriod;
+    const snap = parsed.periods[periodKey];
+    if (!snap || parsed.redesCount === 0) {
       showToast(
         'Nenhum faturamento encontrado',
         'warning',
-        `Verifique se "${fileName}" possui colunas REDE (ou LOJA) e FATURAMENTO.`
+        `Verifique se "${parsed.fileName}" possui a aba "Volume de Venda" ou colunas REDE e FATURAMENTO.`
       );
       return;
     }
-    const next = { ...faturamentoRedes, ...map };
-    setFaturamentoRedes(next);
+
+    const nextEmpresa =
+      Object.keys(snap.faturamentoEmpresa).length > 0
+        ? snap.faturamentoEmpresa
+        : faturamentoEmpresa;
+    const nextRedes = parsed.isVolumeDeVenda
+      ? snap.faturamentoRedes
+      : { ...faturamentoRedes, ...snap.faturamentoRedes };
+
+    setFaturamentoPeriods(parsed.periods);
+    setSelectedFaturamentoPeriod(periodKey);
+    setFaturamentoEmpresa(nextEmpresa);
+    setFaturamentoRedes(nextRedes);
+
     if (userId) {
       void runCloudSync(() =>
-        saveSettingsCloud(userId, faturamentoEmpresa, next, importSummary)
+        saveSettingsCloud(userId, nextEmpresa, nextRedes, importSummary)
+      );
+    }
+
+    showToast(
+      parsed.isVolumeDeVenda
+        ? `Volume de Vendas importado (${snap.label})`
+        : 'Faturamento das redes salvo',
+      'success',
+      parsed.isVolumeDeVenda
+        ? `${parsed.redesCount} redes + faturamento de PHILAR e Silvianópolis salvos na nuvem!`
+        : `${parsed.redesCount} rede(s) atualizada(s) na nuvem a partir de "${parsed.fileName}".`
+    );
+  };
+
+  const handleSelectFaturamentoPeriod = (periodKey: string) => {
+    const snap = faturamentoPeriods[periodKey];
+    if (!snap) return;
+    setSelectedFaturamentoPeriod(periodKey);
+    setFaturamentoEmpresa(snap.faturamentoEmpresa);
+    setFaturamentoRedes(snap.faturamentoRedes);
+    if (userId) {
+      void runCloudSync(() =>
+        saveSettingsCloud(
+          userId,
+          snap.faturamentoEmpresa,
+          snap.faturamentoRedes,
+          importSummary
+        )
       );
     }
     showToast(
-      'Faturamento das redes salvo',
-      'success',
-      `${count} rede(s) atualizada(s) na nuvem a partir de "${fileName}".`
+      `Período alterado: ${snap.label}`,
+      'info',
+      'Faturamento de Empresa e Redes atualizado e salvo na nuvem.'
     );
   };
 
@@ -955,9 +1002,12 @@ export function App() {
                 isDark={isDark}
                 faturamentoEmpresa={faturamentoEmpresa}
                 faturamentoRedes={faturamentoRedes}
+                faturamentoPeriods={faturamentoPeriods}
+                selectedFaturamentoPeriod={selectedFaturamentoPeriod}
+                onSelectFaturamentoPeriod={handleSelectFaturamentoPeriod}
                 onUpdateFaturamentoEmpresa={handleUpdateFaturamentoEmpresa}
                 onUpdateFaturamentoRede={handleUpdateFaturamentoRede}
-                onImportFaturamentoRedes={handleImportFaturamentoRedes}
+                onImportFaturamentoWorkbook={handleImportFaturamentoWorkbook}
               />
             )}
 

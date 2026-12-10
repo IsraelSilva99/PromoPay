@@ -57,6 +57,20 @@ export type FaturamentoEmpresaMap = Record<string, number>;
  */
 export type FaturamentoRedesMap = Record<string, number>;
 
+export interface FaturamentoPeriodSnapshot {
+  label: string;
+  faturamentoEmpresa: FaturamentoEmpresaMap;
+  faturamentoRedes: FaturamentoRedesMap;
+}
+
+export interface ParsedFaturamentoWorkbook {
+  fileName: string;
+  isVolumeDeVenda: boolean;
+  defaultPeriod: string;
+  periods: Record<string, FaturamentoPeriodSnapshot>;
+  redesCount: number;
+}
+
 export interface ImportSummary {
   fileName: string;
   importedAt: string;

@@ -15,6 +15,7 @@ import {
   ChevronRight,
   DollarSign,
   Filter,
+  Loader2,
   Percent,
   PieChart,
   Search,
@@ -26,6 +27,7 @@ import {
 import {
   FaturamentoEmpresaMap,
   FaturamentoRedesMap,
+  ParsedFaturamentoWorkbook,
   Promotor,
 } from '../types';
 import {
@@ -43,9 +45,12 @@ interface DashboardTabProps {
   isDark: boolean;
   faturamentoEmpresa: FaturamentoEmpresaMap;
   faturamentoRedes: FaturamentoRedesMap;
+  faturamentoPeriods: Record<string, { label: string }>;
+  selectedFaturamentoPeriod: string;
+  onSelectFaturamentoPeriod: (period: string) => void;
   onUpdateFaturamentoEmpresa: (empresa: string, valor: number) => void;
   onUpdateFaturamentoRede: (key: string, valor: number) => void;
-  onImportFaturamentoRedes: (map: FaturamentoRedesMap, count: number, fileName: string) => void;
+  onImportFaturamentoWorkbook: (parsed: ParsedFaturamentoWorkbook) => void;
 }
 
 const BAR_COLORS = [
@@ -66,9 +71,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   isDark,
   faturamentoEmpresa,
   faturamentoRedes,
+  faturamentoPeriods,
+  selectedFaturamentoPeriod,
+  onSelectFaturamentoPeriod,
   onUpdateFaturamentoEmpresa,
   onUpdateFaturamentoRede,
-  onImportFaturamentoRedes,
+  onImportFaturamentoWorkbook,
 }) => {
   const [selectedRede, setSelectedRede] = useState<string>('TODAS');
   const [selectedEmpresa, setSelectedEmpresa] = useState<string>('TODAS');
@@ -77,6 +85,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const [viewMode, setViewMode] = useState<'rede' | 'loja'>('rede');
   const [editingFatKey, setEditingFatKey] = useState<string | null>(null);
   const [editingFatVal, setEditingFatVal] = useState<string>('');
+  const [importingFat, setImportingFat] = useState(false);
   const fatFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Local text drafts for company revenue inputs so typing is smooth
@@ -303,12 +312,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setImportingFat(true);
     try {
-      const { faturamentoRedes: parsed, count } =
-        await parseFaturamentoRedesFile(file);
-      onImportFaturamentoRedes(parsed, count, file.name);
+      const parsed = await parseFaturamentoRedesFile(file);
+      onImportFaturamentoWorkbook(parsed);
     } catch (err) {
       console.error(err);
+    } finally {
+      setImportingFat(false);
     }
   };
 
@@ -409,23 +420,70 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         </div>
       </div>
 
-      {/* Nosso Faturamento Mensal (Manual Input Bar) */}
-      <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-white dark:bg-slate-900 p-4 shadow-xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Faturamento Mensal (Importação Automática Volume de Vendas + Ajuste Manual) */}
+      <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400">
               <Percent className="h-4 w-4" />
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                Nosso Faturamento Mensal (Digitação Manual)
+                Faturamento Mensal (Empresa & Redes)
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Informe o faturamento mensal da empresa para calcular quanto o gasto com bicos representa sobre o faturamento total.
+                Importe a planilha <strong>Volume de Vendas (Consolidado)</strong> para preencher automaticamente PHILAR, Silvianópolis e todas as Redes.
               </p>
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+            {Object.keys(faturamentoPeriods).length > 1 && (
+              <div className="flex items-center gap-1.5">
+                <label
+                  htmlFor="fat-period-select"
+                  className="text-xs font-medium text-slate-500 dark:text-slate-400"
+                >
+                  Período:
+                </label>
+                <select
+                  id="fat-period-select"
+                  value={selectedFaturamentoPeriod}
+                  onChange={(e) => onSelectFaturamentoPeriod(e.target.value)}
+                  className="rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/60 px-2.5 py-1.5 text-xs font-semibold text-emerald-900 dark:text-emerald-200 focus:border-emerald-500 focus:outline-none"
+                >
+                  {Object.keys(faturamentoPeriods).map((key) => (
+                    <option key={key} value={key}>
+                      {faturamentoPeriods[key].label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={importingFat}
+              onClick={() => fatFileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
+              title="Importar planilha Volume de Vendas (.xlsx) — preenche Empresa e Redes automaticamente"
+            >
+              {importingFat ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Lendo Volume de Vendas...
+                </>
+              ) : (
+                <>
+                  <Upload className="h-3.5 w-3.5" />
+                  Importar Volume de Vendas (.xlsx)
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-end justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div className="flex flex-wrap items-end gap-3">
             {empresasList.map((emp) => {
               const savedVal = faturamentoEmpresa[emp] || 0;
@@ -482,20 +540,20 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 </div>
               );
             })}
+          </div>
 
-            <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/40 px-4 py-2 text-right">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                Bicos s/ Nosso Fat. ({selectedEmpresa === 'TODAS' ? 'Geral' : selectedEmpresa})
-              </p>
-              <p className="text-base font-bold text-emerald-950 dark:text-emerald-100 tabular-nums">
-                {nossoFaturamentoVigente > 0
-                  ? formatSharePercent(kpis.pctSobreNossoFat)
-                  : '—'}
-                <span className="ml-1.5 text-[11px] font-normal text-emerald-700 dark:text-emerald-400">
-                  ({formatBRL(nossoFaturamentoVigente)})
-                </span>
-              </p>
-            </div>
+          <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/40 px-4 py-2 text-right">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+              Bicos s/ Nosso Fat. ({selectedEmpresa === 'TODAS' ? 'Geral' : selectedEmpresa})
+            </p>
+            <p className="text-base font-bold text-emerald-950 dark:text-emerald-100 tabular-nums">
+              {nossoFaturamentoVigente > 0
+                ? formatSharePercent(kpis.pctSobreNossoFat)
+                : '—'}
+              <span className="ml-1.5 text-[11px] font-normal text-emerald-700 dark:text-emerald-400">
+                ({formatBRL(nossoFaturamentoVigente)})
+              </span>
+            </p>
           </div>
         </div>
       </div>

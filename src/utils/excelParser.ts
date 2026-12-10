@@ -1,8 +1,11 @@
 import type * as XLSXTypes from 'xlsx';
 import {
+  FaturamentoEmpresaMap,
+  FaturamentoPeriodSnapshot,
   FaturamentoRedesMap,
   ImportSummary,
   PagadorType,
+  ParsedFaturamentoWorkbook,
   Promotor,
   RepresentanteBank,
 } from '../types';
@@ -11,6 +14,7 @@ import {
   generateId,
   normalizeText,
   parseMoneyValue,
+  roundMoney,
 } from './format';
 
 const MONTH_NAMES = [
@@ -312,27 +316,241 @@ export interface ParseExcelResult {
   summary: ImportSummary;
 }
 
+function mapVolumeEmpresaName(raw: string): string {
+  const norm = normalizeText(raw);
+  if (!norm) return 'Silvianópolis Filial';
+  if (norm.includes('philar')) return 'PHILAR';
+  if (norm.includes('silvianopolis') || norm.includes('silvian')) {
+    return 'Silvianópolis Filial';
+  }
+  return raw.trim();
+}
+
+function parseVolumeDeVendaSheet(
+  XLSX: typeof XLSXTypes,
+  sheet: XLSXTypes.WorkSheet,
+  fileName: string
+): ParsedFaturamentoWorkbook {
+  const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    header: 1,
+    defval: '',
+    raw: true,
+  });
+
+  // Locate header row (contains Cliente, Matriz, Empresa) within first 10 rows
+  let headerRowIdx = 4;
+  for (let i = 0; i < Math.min(rows.length, 10); i++) {
+    const norm = (rows[i] || []).map((c) => normalizeText(c));
+    if (norm.includes('matriz') && norm.includes('empresa')) {
+      headerRowIdx = i;
+      break;
+    }
+  }
+
+  const periodRowIdx = Math.max(0, headerRowIdx - 1);
+  const periodRow = (rows[periodRowIdx] || []).map((c) => String(c ?? '').trim());
+  const headerRow = (rows[headerRowIdx] || []).map((c) => String(c ?? '').trim());
+
+  const idxCliente = findColumnIndex(headerRow, ['cliente']);
+  const idxMatriz = findColumnIndex(headerRow, ['matriz', 'rede']);
+  const idxEmpresa = findColumnIndex(headerRow, ['empresa']);
+
+  // Scan month/period blocks: each non-empty label in periodRow owns columns until next non-empty label
+  const periodColumns: { label: string; valorColIdx: number; isAcumulado: boolean }[] = [];
+  let currentLabel = '';
+  for (let col = 0; col < Math.max(periodRow.length, headerRow.length); col++) {
+    const pText = (periodRow[col] || '').trim();
+    if (pText) {
+      currentLabel = pText;
+    }
+    const hNorm = normalizeText(headerRow[col]);
+    if (
+      currentLabel &&
+      (hNorm === 'valor produto' ||
+        hNorm.includes('valor produto') ||
+        hNorm === 'faturamento')
+    ) {
+      const isAcum = normalizeText(currentLabel).includes('acumulado');
+      periodColumns.push({
+        label: currentLabel,
+        valorColIdx: col,
+        isAcumulado: isAcum,
+      });
+    }
+  }
+
+  const monthCols = periodColumns.filter((p) => !p.isAcumulado);
+  const acumCol = periodColumns.find((p) => p.isAcumulado);
+
+  // Accumulators per period
+  const periods: Record<string, FaturamentoPeriodSnapshot> = {};
+  for (const pc of monthCols) {
+    periods[pc.label] = {
+      label: pc.label,
+      faturamentoEmpresa: {},
+      faturamentoRedes: {},
+    };
+  }
+
+  const avgLabel =
+    monthCols.length > 0
+      ? `Média Mensal (${monthCols.length} meses)`
+      : 'Média Mensal';
+  if (acumCol || monthCols.length > 0) {
+    periods[avgLabel] = {
+      label: avgLabel,
+      faturamentoEmpresa: {},
+      faturamentoRedes: {},
+    };
+  }
+
+  const uniqueRedes = new Set<string>();
+
+  for (let r = headerRowIdx + 1; r < rows.length; r++) {
+    const row = rows[r] || [];
+    const matrizRaw = getCellStr(row, idxMatriz !== -1 ? idxMatriz : 2);
+    const clienteRaw = getCellStr(row, idxCliente !== -1 ? idxCliente : 1);
+    const empresaRaw = getCellStr(row, idxEmpresa !== -1 ? idxEmpresa : 6);
+
+    const normMatriz = normalizeText(matrizRaw);
+    if (
+      !normMatriz ||
+      normMatriz.startsWith('total') ||
+      normMatriz.startsWith('subtotal')
+    ) {
+      continue;
+    }
+
+    uniqueRedes.add(normMatriz);
+    const empresaMapped = mapVolumeEmpresaName(empresaRaw);
+    const normCliente = normalizeText(clienteRaw);
+    const lojaKey = normCliente ? `${normMatriz}::${normCliente}` : '';
+
+    let rowSumMonths = 0;
+
+    for (const pc of monthCols) {
+      const val = parseMoneyValue(row[pc.valorColIdx]);
+      if (val <= 0) continue;
+      rowSumMonths += val;
+
+      const snap = periods[pc.label];
+      snap.faturamentoEmpresa[empresaMapped] = roundMoney(
+        (snap.faturamentoEmpresa[empresaMapped] || 0) + val
+      );
+      snap.faturamentoRedes[normMatriz] = roundMoney(
+        (snap.faturamentoRedes[normMatriz] || 0) + val
+      );
+      if (lojaKey) {
+        snap.faturamentoRedes[lojaKey] = roundMoney(
+          (snap.faturamentoRedes[lojaKey] || 0) + val
+        );
+      }
+    }
+
+    // Average monthly value (from Acumulado or sum of months)
+    const totalAcum = acumCol ? parseMoneyValue(row[acumCol.valorColIdx]) : rowSumMonths;
+    const divisor = Math.max(monthCols.length, 1);
+    const avgVal = totalAcum > 0 ? roundMoney(totalAcum / divisor) : 0;
+    if (avgVal > 0 && periods[avgLabel]) {
+      const avgSnap = periods[avgLabel];
+      avgSnap.faturamentoEmpresa[empresaMapped] = roundMoney(
+        (avgSnap.faturamentoEmpresa[empresaMapped] || 0) + avgVal
+      );
+      avgSnap.faturamentoRedes[normMatriz] = roundMoney(
+        (avgSnap.faturamentoRedes[normMatriz] || 0) + avgVal
+      );
+      if (lojaKey) {
+        avgSnap.faturamentoRedes[lojaKey] = roundMoney(
+          (avgSnap.faturamentoRedes[lojaKey] || 0) + avgVal
+        );
+      }
+    }
+  }
+
+  // Pick the latest month with non-zero company revenue as default
+  let defaultPeriod = avgLabel;
+  for (let i = monthCols.length - 1; i >= 0; i--) {
+    const label = monthCols[i].label;
+    const snap = periods[label];
+    const sumEmp = Object.values(snap.faturamentoEmpresa).reduce((a, b) => a + b, 0);
+    if (sumEmp > 0) {
+      defaultPeriod = label;
+      break;
+    }
+  }
+
+  return {
+    fileName,
+    isVolumeDeVenda: true,
+    defaultPeriod,
+    periods,
+    redesCount: uniqueRedes.size,
+  };
+}
+
 export async function parseFaturamentoRedesFile(
   file: File
-): Promise<{ faturamentoRedes: FaturamentoRedesMap; count: number }> {
+): Promise<ParsedFaturamentoWorkbook> {
   const XLSX = await import('xlsx');
   const buffer = await file.arrayBuffer();
-  const workbook = XLSX.read(buffer, { type: 'array' });
+
+  // Fast peek at sheet names first so we NEVER parse a 90k-row Sku's sheet!
+  const peek = XLSX.read(buffer, { type: 'array', bookSheets: true });
+  const sheetNames = peek.SheetNames;
+
+  const volumeSheetName = findSheetByKeywords(sheetNames, [
+    'Volume de Venda',
+    'Volume de Vendas',
+  ]);
+
+  if (volumeSheetName) {
+    const wb = XLSX.read(buffer, {
+      type: 'array',
+      sheets: [volumeSheetName],
+    });
+    return parseVolumeDeVendaSheet(
+      XLSX,
+      wb.Sheets[volumeSheetName],
+      file.name
+    );
+  }
+
+  // Fallback: simple 2-column REDE/LOJA + FATURAMENTO sheet
   const targetSheetName =
-    findSheetByKeywords(workbook.SheetNames, [
-      'Faturamento',
+    findSheetByKeywords(sheetNames, [
       'Faturamento_Redes',
       'Faturamento Redes',
+      'Faturamento',
       'Redes',
       'Agencias',
-    ]) || workbook.SheetNames[0];
+    ]) || sheetNames[0];
+
+  const wb = XLSX.read(buffer, {
+    type: 'array',
+    sheets: [targetSheetName],
+  });
 
   const faturamentoRedes = parseFaturamentoRedesSheet(
     XLSX,
-    workbook.Sheets[targetSheetName]
+    wb.Sheets[targetSheetName]
   );
   const count = Object.keys(faturamentoRedes).filter((k) => !k.includes('::')).length;
-  return { faturamentoRedes, count };
+  const label = 'Importado';
+  const emptyEmpresa: FaturamentoEmpresaMap = {};
+
+  return {
+    fileName: file.name,
+    isVolumeDeVenda: false,
+    defaultPeriod: label,
+    periods: {
+      [label]: {
+        label,
+        faturamentoEmpresa: emptyEmpresa,
+        faturamentoRedes,
+      },
+    },
+    redesCount: count,
+  };
 }
 
 export async function parseExcelFile(file: File): Promise<ParseExcelResult> {
