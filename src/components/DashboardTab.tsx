@@ -31,6 +31,7 @@ import {
   Promotor,
 } from '../types';
 import {
+  findFaturamentoForRede,
   formatBRL,
   formatPercent,
   formatSharePercent,
@@ -196,7 +197,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     return Array.from(map.values())
       .map((item) => {
         const redeKey = normalizeText(item.rede);
-        const faturamentoRede = faturamentoRedes[redeKey] || 0;
+        const faturamentoRede = findFaturamentoForRede(
+          item.rede,
+          faturamentoRedes
+        );
         const pctFatRede =
           faturamentoRede > 0 ? (item.total / faturamentoRede) * 100 : 0;
         const pctNossoFat =

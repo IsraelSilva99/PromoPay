@@ -36,8 +36,9 @@ export interface Promotor {
 
 export interface RepresentanteBank {
   id: string;
-  nome: string; // e.g., 'JB Intermediações', 'Beatriz / Eugenio', 'Luzia', 'Hudson', 'Fernando Arantes'
-  apelidos?: string[]; // Additional match keywords for vendedor column (e.g., ['Gilter'])
+  nome: string; // Nome do Representante (ex.: 'Gilter', 'Beatriz / Eugenio', 'Luzia', 'Hudson', 'Fernando Arantes')
+  favorecido?: string; // Razão Social / Titular da conta bancária (ex.: 'JB Intermediações')
+  apelidos?: string[]; // Additional match keywords for vendedor column
   documento: string; // CPF ou CNPJ
   banco: string;
   agencia: string;

@@ -22,7 +22,8 @@ export const SAMPLE_FATURAMENTO_REDES: FaturamentoRedesMap = {
 export const SAMPLE_REPRESENTANTES: RepresentanteBank[] = [
   {
     id: 'rep_1',
-    nome: 'JB Intermediações',
+    nome: 'Gilter',
+    favorecido: 'JB Intermediações',
     apelidos: ['Gilter', 'JB Intermediações', 'JB Intermediacoes', 'JB Serviços'],
     documento: '28.419.302/0001-44',
     banco: '341 - Itaú Unibanco',

@@ -141,13 +141,137 @@ export function findMatchingRepresentante(
 }
 
 /**
- * Formats a percentage with 2 decimal places when < 10% (useful for revenue share like 0,45%)
- * or 1 decimal place otherwise.
+ * Formats a percentage with adaptive precision so small non-zero shares
+ * (e.g. 0,0033% of a R$ 20M revenue) never falsely display as 0,00%.
  */
 export function formatSharePercent(value: number): string {
   const safe = Number.isFinite(value) ? value : 0;
   if (safe === 0) return '0,00%';
+  if (Math.abs(safe) < 0.01) {
+    return `${safe.toFixed(4).replace('.', ',')}%`;
+  }
   return `${safe.toFixed(2).replace('.', ',')}%`;
+}
+
+function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+
+  const prev = new Array<number>(b.length + 1);
+  const curr = new Array<number>(b.length + 1);
+  for (let j = 0; j <= b.length; j++) prev[j] = j;
+
+  for (let i = 1; i <= a.length; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    for (let j = 0; j <= b.length; j++) prev[j] = curr[j];
+  }
+  return prev[b.length];
+}
+
+const REDE_DOMAIN_ALIASES: Record<string, string[]> = {
+  zaragoza: ['spani', 'zaragoza'],
+  sendas: ['assai', 'sendas'],
+  stock: ['stok', 'stock', 'stok center', 'stock center'],
+  prezunic: ['cencosud', 'prezunic'],
+  giga: ['giga', 'giga atacado'],
+  poupaki: ['poupaqui', 'poupa aqui', 'poupaki'],
+  cholocandia: ['chocolandia'],
+  chocolandia: ['chocolandia'],
+  centrosul: ['centro sul', 'centrosul'],
+  totalatacado: ['total', 'total atacado'],
+  zatsantos: ['zat', 'zat santos'],
+};
+
+/**
+ * Smartly resolves monthly revenue for a Rede name against the imported
+ * `faturamentoRedes` map, handling spacing differences ("CentroSul" vs "Centro Sul"),
+ * prefixes ("Giga" vs "Giga Atacado"), domain aliases ("Zaragoza" -> "Spani"),
+ * and minor typos ("Cholocandia" -> "Chocolandia").
+ */
+export function findFaturamentoForRede(
+  rede: string,
+  faturamentoRedes: Record<string, number>
+): number {
+  const norm = normalizeText(rede);
+  if (!norm) return 0;
+
+  // 1. Direct exact key match
+  if (faturamentoRedes[norm] > 0) return faturamentoRedes[norm];
+
+  // Collect only Rede-level keys (excluding "rede::loja")
+  const redeKeys = Object.keys(faturamentoRedes).filter(
+    (k) => !k.includes('::') && faturamentoRedes[k] > 0
+  );
+  if (redeKeys.length === 0) return 0;
+
+  const compact = norm.replace(/\s+/g, '');
+
+  // 2. Space-stripped exact match (e.g., "CentroSul" <-> "Centro Sul")
+  for (const k of redeKeys) {
+    if (k.replace(/\s+/g, '') === compact) {
+      return faturamentoRedes[k];
+    }
+  }
+
+  // 3. Domain aliases (e.g., "Zaragoza" -> "Spani", "Cholocandia" -> "Chocolandia")
+  const aliases = REDE_DOMAIN_ALIASES[compact] || REDE_DOMAIN_ALIASES[norm];
+  if (aliases) {
+    for (const alias of aliases) {
+      const aliasCompact = alias.replace(/\s+/g, '');
+      const match = redeKeys.find(
+        (k) =>
+          k === alias ||
+          k.replace(/\s+/g, '') === aliasCompact ||
+          k.includes(alias) ||
+          alias.includes(k)
+      );
+      if (match) return faturamentoRedes[match];
+    }
+  }
+
+  // 4. Prefix / word-boundary substring match (e.g., "Giga" <-> "Giga Atacado", "Zat Santos" <-> "Zat")
+  const normTokens = norm.split(/\s+/).filter((t) => t.length >= 3);
+  const substringMatches = redeKeys.filter((k) => {
+    if (k.length < 3) return false;
+    if (k.startsWith(norm) || norm.startsWith(k)) return true;
+    const kTokens = k.split(/\s+/).filter((t) => t.length >= 3);
+    return (
+      normTokens.length > 0 &&
+      kTokens.length > 0 &&
+      normTokens[0] === kTokens[0]
+    );
+  });
+
+  if (substringMatches.length === 1) {
+    return faturamentoRedes[substringMatches[0]];
+  }
+  if (substringMatches.length > 1) {
+    // Sum if multiple sub-matrices share the same prefix (e.g., "Giga SP", "Giga RJ")
+    return sumMoney(substringMatches.map((k) => faturamentoRedes[k]));
+  }
+
+  // 5. Typo tolerance via Levenshtein distance (<= 2 for names >= 6 chars)
+  if (compact.length >= 6) {
+    let bestKey = '';
+    let bestDist = 3;
+    for (const k of redeKeys) {
+      const kc = k.replace(/\s+/g, '');
+      if (Math.abs(kc.length - compact.length) > 2) continue;
+      const dist = levenshtein(compact, kc);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestKey = k;
+      }
+    }
+    if (bestKey) return faturamentoRedes[bestKey];
+  }
+
+  return 0;
 }
 
 /**

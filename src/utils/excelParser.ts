@@ -146,6 +146,9 @@ function parseRepresentantesSheet(
     const apelidoExtra =
       idxApelido !== -1 && idxApelido !== idxNome ? getCellStr(row, idxApelido) : '';
 
+    const isJB =
+      normNome.includes('jb intermediac') || normNome.includes('jb servic');
+
     const apelidos = nome
       .split(/[/\-()]/)
       .map((s) => s.trim())
@@ -153,17 +156,14 @@ function parseRepresentantesSheet(
     if (apelidoExtra && !apelidos.includes(apelidoExtra)) {
       apelidos.push(apelidoExtra);
     }
-    // Automatic domain alias: JB Intermediações -> Gilter
-    if (
-      (normNome.includes('jb intermediac') || normNome.includes('jb servic')) &&
-      !apelidos.some((a) => normalizeText(a) === 'gilter')
-    ) {
+    if (isJB && !apelidos.some((a) => normalizeText(a) === 'gilter')) {
       apelidos.push('Gilter');
     }
 
     result.push({
       id: generateId('rep'),
-      nome,
+      nome: isJB ? 'Gilter' : nome,
+      favorecido: isJB ? nome : undefined,
       apelidos,
       documento: getCellStr(row, idxDoc),
       banco: getCellStr(row, idxBanco),

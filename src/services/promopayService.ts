@@ -109,9 +109,17 @@ function promotorToRow(ownerId: string, p: Promotor): PromotorRow {
 }
 
 function rowToRepresentante(row: RepresentanteRow): RepresentanteBank {
+  const normNome = (row.nome || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  const isLegacyJB =
+    normNome.includes('jb intermediac') || normNome.includes('jb servic');
+
   return {
     id: row.id,
-    nome: row.nome,
+    nome: isLegacyJB ? 'Gilter' : row.nome,
+    favorecido: row.observacao || (isLegacyJB ? row.nome : undefined),
     apelidos: row.apelidos || [],
     documento: row.documento || '',
     banco: row.banco || '',
@@ -138,7 +146,7 @@ function representanteToRow(
     tipo_conta: r.tipoConta || 'C/C',
     conta: r.conta || '',
     pix: r.pix || '',
-    observacao: r.observacao ?? null,
+    observacao: r.favorecido ?? r.observacao ?? null,
   };
 }
 

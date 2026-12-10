@@ -7,11 +7,11 @@ import {
 } from '../types';
 import {
   calculateConciliation,
+  findFaturamentoForRede,
   findMatchingRepresentante,
   formatBRL,
   formatDateBR,
   formatSharePercent,
-  normalizeText,
   sumMoney,
 } from './format';
 import {
@@ -190,7 +190,7 @@ export async function exportFinancialReport(
   for (const [rede, info] of Array.from(redeMap.entries()).sort(
     (a, b) => b[1].total - a[1].total
   )) {
-    const fatRede = faturamentoRedes[normalizeText(rede)] || 0;
+    const fatRede = findFaturamentoForRede(rede, faturamentoRedes);
     resumoRows.push([
       rede,
       info.qtd,
@@ -331,12 +331,14 @@ export async function exportFinancialReport(
       '',
       '',
       '',
+      '',
       repBicos.length,
       totalRep,
     ],
     [],
     [
-      'REPRESENTANTE / FAVORECIDO',
+      'REPRESENTANTE',
+      'FAVORECIDO / TITULAR',
       'CPF / CNPJ',
       'BANCO',
       'AGÊNCIA',
@@ -348,6 +350,7 @@ export async function exportFinancialReport(
     ],
     ...repList.map((r) => [
       r.label,
+      r.bank?.favorecido || r.label,
       r.bank?.documento || 'Não cadastrado',
       r.bank?.banco || 'Não cadastrado',
       r.bank?.agencia || '—',
@@ -365,6 +368,7 @@ export async function exportFinancialReport(
       '',
       '',
       '',
+      '',
       repBicos.length,
       totalRep,
     ],
@@ -372,7 +376,7 @@ export async function exportFinancialReport(
 
   const wsRep = XLSX.utils.aoa_to_sheet(repRows);
   wsRep['!cols'] = autoFitColumns(repRows);
-  applyCurrencyFormat(XLSX, wsRep, [8], 0, repRows.length - 1);
+  applyCurrencyFormat(XLSX, wsRep, [9], 0, repRows.length - 1);
   XLSX.utils.book_append_sheet(wb, wsRep, 'Programacao_Representantes');
 
   // =========================================================================

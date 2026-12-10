@@ -217,8 +217,21 @@ export const RepresentantesTab: React.FC<RepresentantesTabProps> = ({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+                      {group.bank?.favorecido && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <Landmark className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
+                          <strong className="text-slate-700 dark:text-slate-300">
+                            Favorecido:
+                          </strong>{' '}
+                          <span className="font-semibold text-slate-900 dark:text-slate-100">
+                            {group.bank.favorecido}
+                          </span>
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1.5">
-                        <Landmark className="h-3.5 w-3.5 text-slate-400" />
+                        {!group.bank?.favorecido && (
+                          <Landmark className="h-3.5 w-3.5 text-slate-400" />
+                        )}
                         <strong className="text-slate-700 dark:text-slate-300">
                           CNPJ/CPF:
                         </strong>{' '}
@@ -377,19 +390,39 @@ export const RepresentantesTab: React.FC<RepresentantesTabProps> = ({
             </div>
 
             <form onSubmit={handleBankSubmit} className="p-5 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Nome / Razão Social do Representante *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editingBank.nome}
-                  onChange={(e) =>
-                    setEditingBank({ ...editingBank, nome: e.target.value })
-                  }
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Nome do Representante *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editingBank.nome}
+                    onChange={(e) =>
+                      setEditingBank({ ...editingBank, nome: e.target.value })
+                    }
+                    placeholder="Ex: Gilter"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Favorecido / Titular da Conta (Dados Bancários)
+                  </label>
+                  <input
+                    type="text"
+                    value={editingBank.favorecido || ''}
+                    onChange={(e) =>
+                      setEditingBank({
+                        ...editingBank,
+                        favorecido: e.target.value,
+                      })
+                    }
+                    placeholder="Ex: JB Intermediações"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
