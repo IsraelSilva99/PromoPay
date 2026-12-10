@@ -174,7 +174,7 @@ function levenshtein(a: string, b: string): number {
 }
 
 const REDE_DOMAIN_ALIASES: Record<string, string[]> = {
-  acda: ['aramix', 'arasuper', 'acda'],
+  acda: ['araujo ataca', 'aramix', 'arasuper', 'acda'],
   zaragoza: ['spani', 'zaragoza'],
   sendas: ['assai', 'sendas'],
   stock: ['stok', 'stock', 'stok center', 'stock center'],
