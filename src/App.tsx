@@ -6,8 +6,6 @@ import {
   BarChart3,
   Building2,
   CheckCircle2,
-  Cloud,
-  CloudOff,
   Download,
   FileSpreadsheet,
   Info,
@@ -16,6 +14,7 @@ import {
   LogOut,
   Plus,
   RotateCcw,
+  ShieldCheck,
   Upload,
   UserCheck,
   Users,
@@ -23,7 +22,6 @@ import {
 } from 'lucide-react';
 import {
   FaturamentoEmpresaMap,
-  FaturamentoHistoryState,
   FaturamentoPeriodSnapshot,
   FaturamentoRedesMap,
   ImportSummary,
@@ -41,14 +39,6 @@ import {
 } from './utils/sampleData';
 import { exportFinancialReport } from './utils/excelExporter';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
-import {
-  deletePromotorCloud,
-  fetchWorkspaceData,
-  replaceWorkspaceCloud,
-  saveSettingsCloud,
-  upsertPromotorCloud,
-  upsertRepresentanteCloud,
-} from './services/promopayService';
 import { ConciliationBar } from './components/ConciliationBar';
 import { DashboardTab } from './components/DashboardTab';
 import { PromotoresTab } from './components/PromotoresTab';
@@ -63,15 +53,16 @@ import { HistoryModal } from './components/HistoryModal';
 import { LoginScreen } from './components/LoginScreen';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 
-const STORAGE_KEYS = {
-  PROMOTORES: 'bicos_app_promotores_v1',
-  REPRESENTANTES: 'bicos_app_representantes_v1',
-  FATURAMENTO_EMPRESA: 'bicos_app_fat_empresa_v1',
-  FATURAMENTO_REDES: 'bicos_app_fat_redes_v1',
-  FATURAMENTO_HISTORY: 'bicos_app_fat_history_v1',
-  SUMMARY: 'bicos_app_import_summary_v1',
-  IS_SAMPLE: 'bicos_app_is_sample_v1',
-};
+const LEGACY_STORAGE_KEYS = [
+  'bicos_app_promotores_v1',
+  'bicos_app_representantes_v1',
+  'bicos_app_fat_empresa_v1',
+  'bicos_app_fat_redes_v1',
+  'bicos_app_fat_history_v1',
+  'bicos_app_import_summary_v1',
+  'bicos_app_is_sample_v1',
+  'promopay_theme_v1',
+];
 
 type ToastVariant = 'success' | 'info' | 'warning';
 
@@ -82,19 +73,9 @@ interface ToastState {
   variant: ToastVariant;
 }
 
-function loadFromStorage<T>(key: string, fallback: T): T {
+function purgeBrowserStorage(): void {
   try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
-}
-
-function clearSensitiveLocalStorage(): void {
-  try {
-    Object.values(STORAGE_KEYS).forEach((key) => {
+    LEGACY_STORAGE_KEYS.forEach((key) => {
       localStorage.removeItem(key);
     });
   } catch {
@@ -105,73 +86,25 @@ function clearSensitiveLocalStorage(): void {
 export function App() {
   const isDark = false;
 
-  // Supabase Auth state
+  // Supabase Auth state (sessionStorage-backed: closing the tab ends the session)
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(isSupabaseConfigured);
-  const [cloudLoading, setCloudLoading] = useState<boolean>(false);
-  const [cloudSyncing, setCloudSyncing] = useState<boolean>(false);
-  const [cloudError, setCloudError] = useState<string | null>(null);
 
-  // When Supabase is configured, NEVER load or persist sensitive PII/bank data in localStorage
-  const [promotores, setPromotores] = useState<Promotor[]>(() =>
-    isSupabaseConfigured
-      ? []
-      : loadFromStorage<Promotor[]>(STORAGE_KEYS.PROMOTORES, SAMPLE_PROMOTORES)
-  );
-  const [representantes, setRepresentantes] = useState<RepresentanteBank[]>(() =>
-    isSupabaseConfigured
-      ? []
-      : loadFromStorage<RepresentanteBank[]>(
-          STORAGE_KEYS.REPRESENTANTES,
-          SAMPLE_REPRESENTANTES
-        )
-  );
+  // Ephemeral in-memory state ONLY (zero retention: starts blank on every new session/tab)
+  const [promotores, setPromotores] = useState<Promotor[]>([]);
+  const [representantes, setRepresentantes] = useState<RepresentanteBank[]>([]);
   const [faturamentoEmpresa, setFaturamentoEmpresa] =
-    useState<FaturamentoEmpresaMap>(() =>
-      isSupabaseConfigured
-        ? {}
-        : loadFromStorage<FaturamentoEmpresaMap>(
-            STORAGE_KEYS.FATURAMENTO_EMPRESA,
-            SAMPLE_FATURAMENTO_EMPRESA
-          )
-    );
+    useState<FaturamentoEmpresaMap>({});
   const [faturamentoRedes, setFaturamentoRedes] = useState<FaturamentoRedesMap>(
-    () =>
-      isSupabaseConfigured
-        ? {}
-        : loadFromStorage<FaturamentoRedesMap>(
-            STORAGE_KEYS.FATURAMENTO_REDES,
-            SAMPLE_FATURAMENTO_REDES
-          )
+    {}
   );
   const [faturamentoPeriods, setFaturamentoPeriods] = useState<
     Record<string, FaturamentoPeriodSnapshot>
-  >(() => {
-    if (isSupabaseConfigured) return {};
-    const saved = loadFromStorage<FaturamentoHistoryState | null>(
-      STORAGE_KEYS.FATURAMENTO_HISTORY,
-      null
-    );
-    return saved?.periods || {};
-  });
+  >({});
   const [selectedFaturamentoPeriod, setSelectedFaturamentoPeriod] =
-    useState<string>(() => {
-      if (isSupabaseConfigured) return '';
-      const saved = loadFromStorage<FaturamentoHistoryState | null>(
-        STORAGE_KEYS.FATURAMENTO_HISTORY,
-        null
-      );
-      return saved?.selectedPeriod || '';
-    });
-  const [importSummary, setImportSummary] = useState<ImportSummary | null>(() =>
-    isSupabaseConfigured
-      ? null
-      : loadFromStorage<ImportSummary | null>(STORAGE_KEYS.SUMMARY, null)
-  );
-  const [isSampleData, setIsSampleData] = useState<boolean>(() =>
-    isSupabaseConfigured
-      ? false
-      : loadFromStorage<boolean>(STORAGE_KEYS.IS_SAMPLE, true)
+    useState<string>('');
+  const [importSummary, setImportSummary] = useState<ImportSummary | null>(
+    null
   );
 
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
@@ -209,12 +142,21 @@ export function App() {
     }, 4200);
   };
 
-  // Ensure light mode is always active & purge legacy localStorage PII when using Supabase
+  const resetAllMemoryState = () => {
+    setPromotores([]);
+    setRepresentantes([]);
+    setFaturamentoEmpresa({});
+    setFaturamentoRedes({});
+    setFaturamentoPeriods({});
+    setSelectedFaturamentoPeriod('');
+    setImportSummary(null);
+    setActiveTab('dashboard');
+  };
+
+  // Ensure light mode & purge any legacy browser storage on mount
   useEffect(() => {
     document.documentElement.classList.remove('dark');
-    if (isSupabaseConfigured) {
-      clearSensitiveLocalStorage();
-    }
+    purgeBrowserStorage();
   }, []);
 
   // Listen to Supabase Auth session
@@ -233,8 +175,12 @@ export function App() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
+      if (event === 'SIGNED_OUT' || !nextSession) {
+        resetAllMemoryState();
+        purgeBrowserStorage();
+      }
     });
 
     return () => {
@@ -242,169 +188,6 @@ export function App() {
       subscription.unsubscribe();
     };
   }, []);
-
-  // Load workspace from Supabase when authenticated
-  useEffect(() => {
-    const userId = session?.user?.id;
-    if (!supabase || !userId) return;
-
-    let cancelled = false;
-    setCloudLoading(true);
-    setCloudError(null);
-
-    fetchWorkspaceData(userId)
-      .then((data) => {
-        if (cancelled) return;
-        if (data.hasAnyCloudData) {
-          setPromotores(data.promotores);
-          setRepresentantes(data.representantes);
-          setFaturamentoEmpresa(data.faturamentoEmpresa);
-          setFaturamentoRedes(data.faturamentoRedes);
-          if (data.faturamentoHistory) {
-            setFaturamentoPeriods(data.faturamentoHistory.periods || {});
-            setSelectedFaturamentoPeriod(
-              data.faturamentoHistory.selectedPeriod || ''
-            );
-          }
-          setImportSummary(data.importSummary);
-          setIsSampleData(false);
-        } else {
-          // Empty cloud DB: show sample demo until user imports their real spreadsheet
-          setPromotores(SAMPLE_PROMOTORES);
-          setRepresentantes(SAMPLE_REPRESENTANTES);
-          setFaturamentoEmpresa(SAMPLE_FATURAMENTO_EMPRESA);
-          setFaturamentoRedes(SAMPLE_FATURAMENTO_REDES);
-          setImportSummary(null);
-          setIsSampleData(true);
-        }
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        console.error('Erro ao carregar dados do Supabase:', err);
-        setCloudError(
-          'Não foi possível ler as tabelas no Supabase. Verifique se o script supabase/schema.sql já foi executado no SQL Editor.'
-        );
-      })
-      .finally(() => {
-        if (!cancelled) setCloudLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [session?.user?.id]);
-
-  // Persist locally ONLY when running offline without Supabase
-  useEffect(() => {
-    if (isSupabaseConfigured) return;
-    try {
-      localStorage.setItem(STORAGE_KEYS.PROMOTORES, JSON.stringify(promotores));
-    } catch {
-      // ignore
-    }
-  }, [promotores]);
-
-  useEffect(() => {
-    if (isSupabaseConfigured) return;
-    try {
-      localStorage.setItem(
-        STORAGE_KEYS.REPRESENTANTES,
-        JSON.stringify(representantes)
-      );
-    } catch {
-      // ignore
-    }
-  }, [representantes]);
-
-  useEffect(() => {
-    if (isSupabaseConfigured) return;
-    try {
-      localStorage.setItem(
-        STORAGE_KEYS.FATURAMENTO_EMPRESA,
-        JSON.stringify(faturamentoEmpresa)
-      );
-    } catch {
-      // ignore
-    }
-  }, [faturamentoEmpresa]);
-
-  useEffect(() => {
-    if (isSupabaseConfigured) return;
-    try {
-      localStorage.setItem(
-        STORAGE_KEYS.FATURAMENTO_REDES,
-        JSON.stringify(faturamentoRedes)
-      );
-    } catch {
-      // ignore
-    }
-  }, [faturamentoRedes]);
-
-  useEffect(() => {
-    if (isSupabaseConfigured) return;
-    try {
-      if (importSummary) {
-        localStorage.setItem(
-          STORAGE_KEYS.SUMMARY,
-          JSON.stringify(importSummary)
-        );
-      } else {
-        localStorage.removeItem(STORAGE_KEYS.SUMMARY);
-      }
-      localStorage.setItem(STORAGE_KEYS.IS_SAMPLE, JSON.stringify(isSampleData));
-    } catch {
-      // ignore
-    }
-  }, [importSummary, isSampleData]);
-
-  useEffect(() => {
-    if (isSupabaseConfigured) return;
-    try {
-      if (Object.keys(faturamentoPeriods).length > 0) {
-        const history: FaturamentoHistoryState = {
-          selectedPeriod: selectedFaturamentoPeriod,
-          periods: faturamentoPeriods,
-        };
-        localStorage.setItem(
-          STORAGE_KEYS.FATURAMENTO_HISTORY,
-          JSON.stringify(history)
-        );
-      }
-    } catch {
-      // ignore
-    }
-  }, [faturamentoPeriods, selectedFaturamentoPeriod]);
-
-  const currentFatHistory: FaturamentoHistoryState | null = useMemo(
-    () =>
-      Object.keys(faturamentoPeriods).length > 0
-        ? {
-            selectedPeriod: selectedFaturamentoPeriod,
-            periods: faturamentoPeriods,
-          }
-        : null,
-    [faturamentoPeriods, selectedFaturamentoPeriod]
-  );
-
-  // Helper to run cloud sync with visual indicator
-  const runCloudSync = async (task: () => Promise<void>) => {
-    if (!supabase || !session?.user?.id) return;
-    setCloudSyncing(true);
-    setCloudError(null);
-    try {
-      await task();
-    } catch (err) {
-      console.error('Erro ao salvar no Supabase:', err);
-      setCloudError('Falha ao sincronizar com a nuvem. Verifique sua conexão.');
-      showToast(
-        'Erro ao salvar na nuvem',
-        'warning',
-        'Verifique se as tabelas foram criadas no Supabase (supabase/schema.sql).'
-      );
-    } finally {
-      setCloudSyncing(false);
-    }
-  };
 
   // Metrics & counts
   const conciliation = useMemo(
@@ -425,9 +208,9 @@ export function App() {
     [promotores]
   );
 
-  const userId = session?.user?.id;
+  const hasData = promotores.length > 0;
 
-  // Handlers
+  // Handlers (100% in-memory ephemeral session)
   const handleSaveBico = (promotor: Promotor, newRep?: RepresentanteBank) => {
     if (newRep) {
       setRepresentantes((prev) => [...prev, newRep]);
@@ -439,21 +222,13 @@ export function App() {
       }
       return [promotor, ...prev];
     });
-    setIsSampleData(false);
-
-    if (userId) {
-      void runCloudSync(async () => {
-        if (newRep) await upsertRepresentanteCloud(userId, newRep);
-        await upsertPromotorCloud(userId, promotor);
-      });
-    }
 
     showToast(
       editingPromotor ? 'Promotor atualizado' : 'Novo bico cadastrado',
       'success',
       editingPromotor
-        ? `"${promotor.nome}" foi salvo na nuvem.`
-        : `"${promotor.nome}" foi cadastrado e salvo na nuvem.`
+        ? `"${promotor.nome}" foi atualizado nesta sessão.`
+        : `"${promotor.nome}" foi adicionado e conciliado.`
     );
     setEditingPromotor(null);
   };
@@ -463,11 +238,10 @@ export function App() {
     dataCancelamento: string,
     motivo: string
   ) => {
-    let updatedPromotor: Promotor | undefined;
     setPromotores((prev) =>
       prev.map((p) => {
         if (p.id !== id) return p;
-        updatedPromotor = {
+        return {
           ...p,
           status: 'Cancelado',
           valorAnterior: p.pagamento > 0 ? p.pagamento : p.valorAnterior,
@@ -475,28 +249,21 @@ export function App() {
           dataCancelamento,
           motivoCancelamento: motivo || 'Cancelado pelo usuário',
         };
-        return updatedPromotor;
       })
     );
-
-    if (userId && updatedPromotor) {
-      const target = updatedPromotor;
-      void runCloudSync(() => upsertPromotorCloud(userId, target));
-    }
 
     showToast(
       'Bico cancelado',
       'warning',
-      'Registro movido para Cancelados e sincronizado na nuvem.'
+      'Registro movido para Cancelados e valor zerado na programação.'
     );
   };
 
   const handleConfirmReactivate = (id: string, novoValor: number) => {
-    let updatedPromotor: Promotor | undefined;
     setPromotores((prev) =>
       prev.map((p) => {
         if (p.id !== id) return p;
-        updatedPromotor = {
+        return {
           ...p,
           status: 'Ativo',
           pagamento: novoValor,
@@ -505,19 +272,13 @@ export function App() {
           dataCancelamento: undefined,
           motivoCancelamento: undefined,
         };
-        return updatedPromotor;
       })
     );
-
-    if (userId && updatedPromotor) {
-      const target = updatedPromotor;
-      void runCloudSync(() => upsertPromotorCloud(userId, target));
-    }
 
     showToast(
       'Promotor reativado',
       'success',
-      'O registro retornou para Promotores Ativos e foi salvo na nuvem.'
+      'O registro retornou para Promotores Ativos.'
     );
   };
 
@@ -532,14 +293,10 @@ export function App() {
       return [...prev, rep];
     });
 
-    if (userId) {
-      void runCloudSync(() => upsertRepresentanteCloud(userId, rep));
-    }
-
     showToast(
-      'Dados bancários salvos',
+      'Dados bancários atualizados',
       'success',
-      `Conta de "${rep.nome}" atualizada na nuvem.`
+      `Conta de "${rep.nome}" atualizada nesta sessão.`
     );
   };
 
@@ -550,14 +307,10 @@ export function App() {
     setPromotores((prev) => prev.filter((p) => p.id !== removedId));
     setDeletingPromotor(null);
 
-    if (userId) {
-      void runCloudSync(() => deletePromotorCloud(userId, removedId));
-    }
-
     showToast(
       'Bico excluído',
       'warning',
-      `"${removedName}" foi removido definitivamente da base.`
+      `"${removedName}" foi removido da programação atual.`
     );
   };
 
@@ -567,34 +320,16 @@ export function App() {
     newFatRedes: FaturamentoRedesMap,
     summary: ImportSummary
   ) => {
-    const mergedFatRedes =
-      Object.keys(newFatRedes).length > 0
-        ? { ...faturamentoRedes, ...newFatRedes }
-        : faturamentoRedes;
-
     setPromotores(newPromotores);
     setRepresentantes(newReps);
-    setFaturamentoRedes(mergedFatRedes);
+    if (Object.keys(newFatRedes).length > 0) {
+      setFaturamentoRedes((prev) => ({ ...prev, ...newFatRedes }));
+    }
     setImportSummary(summary);
-    setIsSampleData(false);
     setActiveTab('dashboard');
 
-    if (userId) {
-      void runCloudSync(() =>
-        replaceWorkspaceCloud(
-          userId,
-          newPromotores,
-          newReps,
-          faturamentoEmpresa,
-          mergedFatRedes,
-          summary,
-          currentFatHistory
-        )
-      );
-    }
-
     showToast(
-      'Planilha importada e salva na nuvem',
+      'Planilha importada com sucesso',
       'success',
       `${summary.fileName}: ${summary.ativosCount} ativos e ${summary.canceladosCount} cancelados.`
     );
@@ -606,45 +341,20 @@ export function App() {
     setFaturamentoEmpresa(SAMPLE_FATURAMENTO_EMPRESA);
     setFaturamentoRedes(SAMPLE_FATURAMENTO_REDES);
     setImportSummary(null);
-    setIsSampleData(true);
     setActiveTab('dashboard');
     showToast(
       'Dados de exemplo carregados',
       'info',
-      'Visualização demonstrativa restaurada (não sobrescreve a nuvem até importar).'
+      'Visualização demonstrativa ativa apenas nesta aba.'
     );
   };
 
   const handleUpdateFaturamentoEmpresa = (empresa: string, valor: number) => {
-    const next = { ...faturamentoEmpresa, [empresa]: valor };
-    setFaturamentoEmpresa(next);
-    if (userId) {
-      void runCloudSync(() =>
-        saveSettingsCloud(
-          userId,
-          next,
-          faturamentoRedes,
-          importSummary,
-          currentFatHistory
-        )
-      );
-    }
+    setFaturamentoEmpresa((prev) => ({ ...prev, [empresa]: valor }));
   };
 
   const handleUpdateFaturamentoRede = (key: string, valor: number) => {
-    const next = { ...faturamentoRedes, [key]: valor };
-    setFaturamentoRedes(next);
-    if (userId) {
-      void runCloudSync(() =>
-        saveSettingsCloud(
-          userId,
-          faturamentoEmpresa,
-          next,
-          importSummary,
-          currentFatHistory
-        )
-      );
-    }
+    setFaturamentoRedes((prev) => ({ ...prev, [key]: valor }));
   };
 
   const handleImportFaturamentoWorkbook = (
@@ -669,92 +379,42 @@ export function App() {
       ? snap.faturamentoRedes
       : { ...faturamentoRedes, ...snap.faturamentoRedes };
 
-    const nextHistory: FaturamentoHistoryState = {
-      selectedPeriod: periodKey,
-      fileName: parsed.fileName,
-      periods: parsed.periods,
-    };
-
     setFaturamentoPeriods(parsed.periods);
     setSelectedFaturamentoPeriod(periodKey);
     setFaturamentoEmpresa(nextEmpresa);
     setFaturamentoRedes(nextRedes);
 
-    if (userId) {
-      void runCloudSync(() =>
-        saveSettingsCloud(
-          userId,
-          nextEmpresa,
-          nextRedes,
-          importSummary,
-          nextHistory
-        )
-      );
-    }
-
     showToast(
       parsed.isVolumeDeVenda
         ? `Volume de Vendas importado (${snap.label})`
-        : 'Faturamento das redes salvo',
+        : 'Faturamento das redes carregado',
       'success',
       parsed.isVolumeDeVenda
-        ? `${parsed.redesCount} redes + todos os meses salvos na nuvem!`
-        : `${parsed.redesCount} rede(s) atualizada(s) na nuvem a partir de "${parsed.fileName}".`
+        ? `${parsed.redesCount} redes + todos os meses carregados nesta sessão.`
+        : `${parsed.redesCount} rede(s) atualizada(s) a partir de "${parsed.fileName}".`
     );
   };
 
   const handleSelectFaturamentoPeriod = (periodKey: string) => {
     const snap = faturamentoPeriods[periodKey];
     if (!snap) return;
-    const nextHistory: FaturamentoHistoryState = {
-      selectedPeriod: periodKey,
-      periods: faturamentoPeriods,
-    };
     setSelectedFaturamentoPeriod(periodKey);
     setFaturamentoEmpresa(snap.faturamentoEmpresa);
     setFaturamentoRedes(snap.faturamentoRedes);
-    if (userId) {
-      void runCloudSync(() =>
-        saveSettingsCloud(
-          userId,
-          snap.faturamentoEmpresa,
-          snap.faturamentoRedes,
-          importSummary,
-          nextHistory
-        )
-      );
-    }
     showToast(
       `Período alterado: ${snap.label}`,
       'info',
-      'Faturamento de Empresa e Redes atualizado e salvo na nuvem.'
+      'Faturamento de Empresa e Redes atualizado.'
     );
   };
 
   const handleConfirmReset = () => {
-    setPromotores([]);
-    setRepresentantes([]);
-    setImportSummary(null);
-    setIsSampleData(false);
+    resetAllMemoryState();
     setIsImportModalOpen(true);
-
-    if (userId) {
-      void runCloudSync(() =>
-        replaceWorkspaceCloud(
-          userId,
-          [],
-          [],
-          faturamentoEmpresa,
-          faturamentoRedes,
-          null
-        )
-      );
-    }
-
     showToast(
-      'Base limpa na nuvem',
+      'Sessão limpa',
       'info',
-      'Importe sua nova planilha .xlsx para fixar os novos dados.'
+      'Todos os dados em memória foram zerados.'
     );
   };
 
@@ -773,25 +433,17 @@ export function App() {
   };
 
   const handleSignOut = async () => {
-    // Clear sensitive data from memory and browser storage immediately
-    clearSensitiveLocalStorage();
-    setPromotores([]);
-    setRepresentantes([]);
-    setFaturamentoEmpresa({});
-    setFaturamentoRedes({});
-    setFaturamentoPeriods({});
-    setSelectedFaturamentoPeriod('');
-    setImportSummary(null);
-    setIsSampleData(false);
+    resetAllMemoryState();
+    purgeBrowserStorage();
     if (!supabase) return;
     await supabase.auth.signOut();
-    showToast('Sessão encerrada', 'info', 'Você saiu da sua conta com segurança.');
+    showToast('Sessão encerrada', 'info', 'Todos os dados foram limpos com segurança.');
   };
 
   // Loading auth screen
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400">
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 text-slate-500">
         <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
         <p className="text-sm font-medium">Verificando sessão...</p>
       </div>
@@ -847,9 +499,9 @@ export function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col transition-colors duration-200">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* Top Application Header */}
-      <header className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 transition-colors">
+      <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 py-3.5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             {/* Brand */}
@@ -859,43 +511,20 @@ export function App() {
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-tight">
+                  <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">
                     PromoPay{' '}
-                    <span className="font-normal text-slate-400 dark:text-slate-600">
-                      |
-                    </span>{' '}
+                    <span className="font-normal text-slate-400">|</span>{' '}
                     Gestão & Pagamento de Promotores
                   </h1>
-                  {isSupabaseConfigured && (
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                        cloudError
-                          ? 'bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300'
-                          : cloudSyncing || cloudLoading
-                            ? 'bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300'
-                            : 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300'
-                      }`}
-                    >
-                      {cloudError ? (
-                        <>
-                          <CloudOff className="h-3 w-3" />
-                          Offline
-                        </>
-                      ) : cloudSyncing || cloudLoading ? (
-                        <>
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                          Sincronizando
-                        </>
-                      ) : (
-                        <>
-                          <Cloud className="h-3 w-3" />
-                          Nuvem ativa
-                        </>
-                      )}
-                    </span>
-                  )}
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"
+                    title="Os dados ficam apenas em memória e são apagados automaticamente ao fechar a aba ou sair"
+                  >
+                    <ShieldCheck className="h-3 w-3" />
+                    Sessão Segura
+                  </span>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500">
                   Auditoria financeira, conciliação e programação de repasses
                   {importSummary ? ` · Base: ${importSummary.fileName}` : ''}
                 </p>
@@ -919,48 +548,49 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setIsImportModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors cursor-pointer"
               >
-                <Upload className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                <Upload className="h-3.5 w-3.5 text-slate-500" />
                 Importar Planilha
               </button>
 
               <button
                 type="button"
                 onClick={() => void handleExport()}
-                disabled={promotores.length === 0}
+                disabled={!hasData}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" />
                 Exportar (.xlsx)
               </button>
 
-              <button
-                type="button"
-                onClick={() => setIsResetConfirmOpen(true)}
-                title="Resetar base atual e reimportar planilha"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-2.5 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">Resetar</span>
-              </button>
+              {hasData && (
+                <button
+                  type="button"
+                  onClick={() => setIsResetConfirmOpen(true)}
+                  title="Limpar dados da sessão atual"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 px-2.5 py-2 text-xs font-medium text-slate-600 transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span className="hidden xl:inline">Limpar</span>
+                </button>
+              )}
 
-              {/* Account actions when Supabase Auth is active */}
               {session && (
                 <>
                   <button
                     type="button"
                     onClick={() => setIsPasswordModalOpen(true)}
                     title="Alterar senha"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 transition-colors cursor-pointer"
                   >
                     <KeyRound className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleSignOut()}
-                    title="Sair da conta"
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/60 hover:border-rose-200 dark:hover:border-rose-800 hover:text-rose-600 dark:hover:text-rose-300 px-2.5 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+                    title="Sair e limpar todos os dados"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 px-2.5 py-2 text-xs font-medium text-slate-600 transition-colors cursor-pointer"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     <span className="hidden xl:inline">Sair</span>
@@ -986,8 +616,8 @@ export function App() {
                   }}
                   className={`inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                     isActive
-                      ? 'border-blue-600 dark:border-blue-400 text-blue-700 dark:text-blue-400'
-                      : 'border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700 hover:text-slate-800 dark:hover:text-slate-200'
+                      ? 'border-blue-600 text-blue-700'
+                      : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
                   }`}
                 >
                   {tab.icon}
@@ -997,8 +627,8 @@ export function App() {
                     <span
                       className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                         isActive
-                          ? 'bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                          ? 'bg-blue-100 text-blue-700'
+                          : 'bg-slate-100 text-slate-600'
                       }`}
                     >
                       {tab.badge}
@@ -1022,34 +652,8 @@ export function App() {
 
       {/* Main Content */}
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 sm:px-6 py-6 space-y-5">
-        {cloudError && (
-          <div className="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-xs text-rose-800 dark:text-rose-200 flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
-            <span>{cloudError}</span>
-          </div>
-        )}
-
-        {isSampleData && (
-          <div className="rounded-xl border border-blue-200/80 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/30 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-blue-900 dark:text-blue-200">
-            <div className="flex items-center gap-2">
-              <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
-              <span>
-                <strong>Modo Demonstração:</strong> Ainda não há planilha salva na nuvem. Clique em{' '}
-                <strong>Importar Planilha</strong> para carregar seu arquivo <code>.xlsx</code> e fixar os dados no Supabase.
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsImportModalOpen(true)}
-              className="shrink-0 font-semibold text-blue-700 dark:text-blue-300 hover:underline cursor-pointer"
-            >
-              Importar minha planilha agora →
-            </button>
-          </div>
-        )}
-
         {importSummary && importSummary.warnings.length > 0 && (
-          <div className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-xs text-amber-900 dark:text-amber-200 flex items-start justify-between gap-3">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 flex items-start justify-between gap-3">
             <div className="space-y-1">
               <p className="font-bold">
                 Avisos da última importação ({importSummary.fileName}):
@@ -1065,17 +669,48 @@ export function App() {
               onClick={() =>
                 setImportSummary({ ...importSummary, warnings: [] })
               }
-              className="rounded p-1 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 cursor-pointer"
+              className="rounded p-1 text-amber-700 hover:bg-amber-100 cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         )}
 
-        {cloudLoading ? (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-16 flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400">
-            <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
-            <p className="text-sm font-medium">Carregando dados da nuvem...</p>
+        {/* Empty State (starts blank on every new tab/login for maximum security) */}
+        {!hasData ? (
+          <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-10 sm:p-14 text-center shadow-xs">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 mb-4">
+              <Upload className="h-7 w-7" />
+            </div>
+            <h2 className="text-lg font-bold text-slate-900">
+              Nenhuma planilha carregada nesta sessão
+            </h2>
+            <p className="mt-1.5 mx-auto max-w-md text-xs sm:text-sm text-slate-500 leading-relaxed">
+              Por segurança, o sistema sempre inicia em branco e não guarda dados
+              sensíveis após fechar a aba ou sair. Importe sua planilha{' '}
+              <strong>.xlsx</strong> para começar.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setIsImportModalOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors cursor-pointer"
+              >
+                <Upload className="h-4 w-4" />
+                Importar Planilha (.xlsx)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingPromotor(null);
+                  setIsBicoModalOpen(true);
+                }}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                Cadastrar Bico Manualmente
+              </button>
+            </div>
           </div>
         ) : (
           <>
@@ -1142,7 +777,7 @@ export function App() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-3.5 text-center text-xs text-slate-500 dark:text-slate-400 transition-colors">
+      <footer className="border-t border-slate-200 bg-white py-3.5 text-center text-xs text-slate-500">
         <p>PromoPay — Gestão & Pagamento de Promotores</p>
       </footer>
 
@@ -1200,7 +835,7 @@ export function App() {
         title="Excluir bico definitivamente?"
         description={
           deletingPromotor
-            ? `Tem certeza que deseja excluir "${deletingPromotor.nome}" (${deletingPromotor.rede || 'Sem Rede'})? Esta ação remove o registro permanentemente da nuvem e recalcula os totais. Para manter no histórico, use a opção Cancelar.`
+            ? `Tem certeza que deseja excluir "${deletingPromotor.nome}" (${deletingPromotor.rede || 'Sem Rede'})? Esta ação remove o registro da programação atual e recalcula os totais. Para manter no histórico, use a opção Cancelar.`
             : ''
         }
         confirmLabel="Sim, excluir bico"
@@ -1212,10 +847,10 @@ export function App() {
 
       <ConfirmModal
         isOpen={isResetConfirmOpen}
-        title="Resetar base atual?"
-        description="Todos os registros atuais salvos na nuvem serão limpos e a janela de importação será aberta para você carregar uma nova planilha .xlsx."
-        confirmLabel="Sim, limpar e reimportar"
-        cancelLabel="Manter dados atuais"
+        title="Limpar dados da sessão?"
+        description="Todos os registros carregados nesta aba serão apagados da memória e você poderá importar uma nova planilha .xlsx."
+        confirmLabel="Sim, limpar tudo"
+        cancelLabel="Voltar"
         variant="danger"
         onConfirm={handleConfirmReset}
         onClose={() => setIsResetConfirmOpen(false)}
@@ -1227,19 +862,19 @@ export function App() {
           <div
             className={`flex items-start gap-3 rounded-2xl border p-4 shadow-xl backdrop-blur-md ${
               toast.variant === 'success'
-                ? 'border-emerald-200 dark:border-emerald-800/80 bg-white/95 dark:bg-slate-900/95'
+                ? 'border-emerald-200 bg-white/95'
                 : toast.variant === 'warning'
-                  ? 'border-amber-200 dark:border-amber-800/80 bg-white/95 dark:bg-slate-900/95'
-                  : 'border-blue-200 dark:border-blue-800/80 bg-white/95 dark:bg-slate-900/95'
+                  ? 'border-amber-200 bg-white/95'
+                  : 'border-blue-200 bg-white/95'
             }`}
           >
             <div
               className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
                 toast.variant === 'success'
-                  ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400'
+                  ? 'bg-emerald-100 text-emerald-600'
                   : toast.variant === 'warning'
-                    ? 'bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400'
-                    : 'bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400'
+                    ? 'bg-amber-100 text-amber-600'
+                    : 'bg-blue-100 text-blue-600'
               }`}
             >
               {toast.variant === 'success' ? (
@@ -1251,11 +886,9 @@ export function App() {
               )}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                {toast.title}
-              </p>
+              <p className="text-xs font-bold text-slate-900">{toast.title}</p>
               {toast.message && (
-                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400 leading-snug">
+                <p className="mt-0.5 text-xs text-slate-600 leading-snug">
                   {toast.message}
                 </p>
               )}
@@ -1263,7 +896,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setToast(null)}
-              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>

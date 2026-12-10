@@ -8,9 +8,11 @@ export const isSupabaseConfigured = Boolean(
   supabaseUrl && supabasePublishableKey
 );
 
+// Use sessionStorage so closing the tab/browser automatically ends the session
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl!, supabasePublishableKey!, {
       auth: {
+        storage: typeof window !== 'undefined' ? window.sessionStorage : undefined,
         persistSession: true,
         autoRefreshToken: true,
       },
