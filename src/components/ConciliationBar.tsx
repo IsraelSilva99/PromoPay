@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { ConciliationMetrics } from '../types';
 import { formatBRL } from '../utils/format';
+import { InfoTooltip } from './InfoTooltip';
 
 interface ConciliationBarProps {
   metrics: ConciliationMetrics;
@@ -43,9 +44,15 @@ export const ConciliationBar: React.FC<ConciliationBarProps> = ({
                 <Wallet className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
-                  Base Ativa ({ativosCount})
-                </p>
+                <div className="flex items-center gap-1">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+                    Base Ativa ({ativosCount})
+                  </p>
+                  <InfoTooltip
+                    align="left"
+                    text="Soma total de todos os promotores ativos na aba Promotores Ativos."
+                  />
+                </div>
                 <p className="text-sm font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                   {formatBRL(totalBaseAtiva)}
                 </p>
@@ -58,9 +65,15 @@ export const ConciliationBar: React.FC<ConciliationBarProps> = ({
                 <Building2 className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-blue-700/80 dark:text-blue-400 truncate">
-                  Empresa ({transferenciasCount})
-                </p>
+                <div className="flex items-center gap-1">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-blue-700/80 dark:text-blue-400 truncate">
+                    Empresa ({transferenciasCount})
+                  </p>
+                  <InfoTooltip
+                    align="center"
+                    text="Total pago diretamente pela empresa na conta bancária de cada promotor."
+                  />
+                </div>
                 <p className="text-sm font-bold text-blue-950 dark:text-blue-100 tabular-nums">
                   {formatBRL(totalTransferencias)}
                 </p>
@@ -73,9 +86,15 @@ export const ConciliationBar: React.FC<ConciliationBarProps> = ({
                 <Users className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-indigo-700/80 dark:text-indigo-400 truncate">
-                  Representantes ({representantesBicosCount})
-                </p>
+                <div className="flex items-center gap-1">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-indigo-700/80 dark:text-indigo-400 truncate">
+                    Representantes ({representantesBicosCount})
+                  </p>
+                  <InfoTooltip
+                    align="center"
+                    text="Total repassado de forma consolidada para os representantes."
+                  />
+                </div>
                 <p className="text-sm font-bold text-indigo-950 dark:text-indigo-100 tabular-nums">
                   {formatBRL(totalRepresentantes)}
                 </p>
@@ -100,15 +119,21 @@ export const ConciliationBar: React.FC<ConciliationBarProps> = ({
                 <Scale className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <p
-                  className={`text-[11px] font-medium uppercase tracking-wider truncate ${
-                    conciliado
-                      ? 'text-emerald-700/80 dark:text-emerald-400'
-                      : 'text-rose-700 dark:text-rose-400'
-                  }`}
-                >
-                  Diferença
-                </p>
+                <div className="flex items-center gap-1">
+                  <p
+                    className={`text-[11px] font-medium uppercase tracking-wider truncate ${
+                      conciliado
+                        ? 'text-emerald-700/80 dark:text-emerald-400'
+                        : 'text-rose-700 dark:text-rose-400'
+                    }`}
+                  >
+                    Diferença
+                  </p>
+                  <InfoTooltip
+                    align="right"
+                    text="Base Ativa menos (Empresa + Representantes). Deve ser R$ 0,00 para estar 100% conciliado."
+                  />
+                </div>
                 <p
                   className={`text-sm font-bold tabular-nums ${
                     conciliado

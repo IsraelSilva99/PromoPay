@@ -45,6 +45,7 @@ import {
   FaturamentoLinkModal,
   FaturamentoLinkTarget,
 } from './FaturamentoLinkModal';
+import { InfoTooltip } from './InfoTooltip';
 
 interface DashboardTabProps {
   promotores: Promotor[];
@@ -600,9 +601,15 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           </div>
 
           <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/40 px-4 py-2 text-right">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-              Bicos s/ Nosso Fat. ({selectedEmpresa === 'TODAS' ? 'Geral' : selectedEmpresa})
-            </p>
+            <div className="flex items-center justify-end gap-1.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                Bicos s/ Nosso Fat. ({selectedEmpresa === 'TODAS' ? 'Geral' : selectedEmpresa})
+              </p>
+              <InfoTooltip
+                align="right"
+                text="Representa quanto o pagamento total de todos os bicos ativos equivale sobre o faturamento total da nossa empresa (PHILAR + Silvianópolis, ou da empresa filtrada)."
+              />
+            </div>
             <p className="text-base font-bold text-emerald-950 dark:text-emerald-100 tabular-nums">
               {nossoFaturamentoVigente > 0
                 ? formatSharePercent(kpis.pctSobreNossoFat)
@@ -656,8 +663,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Gasto Total Mensal
+              <InfoTooltip
+                align="left"
+                text="Soma dos pagamentos mensais vigentes de todos os promotores ativos conforme os filtros selecionados."
+              />
             </span>
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
               <DollarSign className="h-5 w-5" />
@@ -675,8 +686,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Bicos Ativos
+              <InfoTooltip
+                align="left"
+                text="Quantidade total de promotores com status Ativo na programação filtrada."
+              />
             </span>
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
               <Users className="h-5 w-5" />
@@ -692,8 +707,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Ticket Médio por Bico
+              <InfoTooltip
+                align="center"
+                text="Valor médio pago por promotor (Gasto Total Mensal dividido pela quantidade de Bicos Ativos)."
+              />
             </span>
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
               <TrendingUp className="h-5 w-5" />
@@ -709,8 +728,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Empresa vs. Representante
+              <InfoTooltip
+                align="right"
+                text="Divisão do gasto total entre transferências diretas feitas pela Empresa e repasses consolidados via Representantes."
+              />
             </span>
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
               <PieChart className="h-5 w-5" />
@@ -974,12 +997,32 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 <th className="px-3 py-3 text-right">Ticket Médio</th>
                 <th className="px-3 py-3 text-right">Fat. Rede/Loja</th>
                 <th className="px-3 py-3 text-right text-blue-700 dark:text-blue-400">
-                  % s/ Fat. Rede
+                  <span className="inline-flex items-center justify-end gap-1">
+                    % s/ Fat. Rede
+                    <InfoTooltip
+                      align="right"
+                      text="Percentual que o gasto com bicos desta rede (ou loja) representa sobre o faturamento dela."
+                    />
+                  </span>
                 </th>
                 <th className="px-3 py-3 text-right text-emerald-700 dark:text-emerald-400">
-                  % s/ Nosso Fat.
+                  <span className="inline-flex items-center justify-end gap-1">
+                    % s/ Nosso Fat.
+                    <InfoTooltip
+                      align="right"
+                      text="Percentual que o gasto com bicos desta rede representa sobre o faturamento total da nossa empresa."
+                    />
+                  </span>
                 </th>
-                <th className="px-4 py-3 text-right">% Orç.</th>
+                <th className="px-4 py-3 text-right">
+                  <span className="inline-flex items-center justify-end gap-1">
+                    % Orç.
+                    <InfoTooltip
+                      align="right"
+                      text="Participação desta rede dentro do gasto total de todos os bicos ativos."
+                    />
+                  </span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
