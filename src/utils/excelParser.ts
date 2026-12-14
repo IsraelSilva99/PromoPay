@@ -488,9 +488,20 @@ function parseVolumeDeVendaSheet(
   };
 }
 
+const MAX_EXCEL_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB safety limit
+
+function assertSafeExcelFile(file: File): void {
+  if (file.size > MAX_EXCEL_FILE_SIZE_BYTES) {
+    throw new Error(
+      'Arquivo muito grande (limite máximo de 25 MB por segurança).'
+    );
+  }
+}
+
 export async function parseFaturamentoRedesFile(
   file: File
 ): Promise<ParsedFaturamentoWorkbook> {
+  assertSafeExcelFile(file);
   const XLSX = await import('xlsx');
   const buffer = await file.arrayBuffer();
 
@@ -554,6 +565,7 @@ export async function parseFaturamentoRedesFile(
 }
 
 export async function parseExcelFile(file: File): Promise<ParseExcelResult> {
+  assertSafeExcelFile(file);
   const XLSX = await import('xlsx');
   const buffer = await file.arrayBuffer();
   const workbook = XLSX.read(buffer, { type: 'array' });

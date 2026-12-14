@@ -20,6 +20,28 @@ import {
   SAMPLE_REPRESENTANTES,
 } from './sampleData';
 
+/**
+ * Prevents Excel Formula Injection (CWE-1236) on user-supplied text cells.
+ * Numeric values and empty strings are preserved untouched.
+ */
+function safeCell(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trimStart();
+  if (
+    trimmed.startsWith('=') ||
+    trimmed.startsWith('+') ||
+    trimmed.startsWith('-') ||
+    trimmed.startsWith('@')
+  ) {
+    return `'${value}`;
+  }
+  return value;
+}
+
+function sanitizeRows(rows: unknown[][]): unknown[][] {
+  return rows.map((row) => row.map(safeCell));
+}
+
 function autoFitColumns(rows: unknown[][]): { wch: number }[] {
   const colWidths: number[] = [];
   for (const row of rows) {
@@ -281,7 +303,7 @@ export async function exportFinancialReport(
     ],
   ];
 
-  const wsTransf = XLSX.utils.aoa_to_sheet(transfRows);
+  const wsTransf = XLSX.utils.aoa_to_sheet(sanitizeRows(transfRows));
   wsTransf['!cols'] = autoFitColumns(transfRows);
   applyCurrencyFormat(XLSX, wsTransf, [9], 0, transfRows.length - 1);
   XLSX.utils.book_append_sheet(wb, wsTransf, 'Programacao_Transferencias');
@@ -374,7 +396,7 @@ export async function exportFinancialReport(
     ],
   ];
 
-  const wsRep = XLSX.utils.aoa_to_sheet(repRows);
+  const wsRep = XLSX.utils.aoa_to_sheet(sanitizeRows(repRows));
   wsRep['!cols'] = autoFitColumns(repRows);
   applyCurrencyFormat(XLSX, wsRep, [9], 0, repRows.length - 1);
   XLSX.utils.book_append_sheet(wb, wsRep, 'Programacao_Representantes');
@@ -423,7 +445,7 @@ export async function exportFinancialReport(
     ]),
   ];
 
-  const wsAudit = XLSX.utils.aoa_to_sheet(auditRows);
+  const wsAudit = XLSX.utils.aoa_to_sheet(sanitizeRows(auditRows));
   wsAudit['!cols'] = autoFitColumns(auditRows);
   applyCurrencyFormat(XLSX, wsAudit, [13, 14], 1, auditRows.length - 1);
   XLSX.utils.book_append_sheet(wb, wsAudit, 'Base_Completa_Auditoria');
@@ -523,7 +545,7 @@ export async function downloadSampleTemplate(): Promise<void> {
       p.pagamento,
     ]),
   ];
-  const wsTransf = XLSX.utils.aoa_to_sheet(transfRows);
+  const wsTransf = XLSX.utils.aoa_to_sheet(sanitizeRows(transfRows));
   wsTransf['!cols'] = autoFitColumns(transfRows);
   XLSX.utils.book_append_sheet(wb, wsTransf, 'Transferências');
 
@@ -540,7 +562,7 @@ export async function downloadSampleTemplate(): Promise<void> {
       r.pix || '',
     ]),
   ];
-  const wsRep = XLSX.utils.aoa_to_sheet(repRows);
+  const wsRep = XLSX.utils.aoa_to_sheet(sanitizeRows(repRows));
   wsRep['!cols'] = autoFitColumns(repRows);
   XLSX.utils.book_append_sheet(wb, wsRep, 'Dados Bancários (Representante)');
 
